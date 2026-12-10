@@ -19,18 +19,18 @@ export function ManageFleetModal({ open, onClose }: { open: boolean; onClose: ()
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: "driver" | "vehicle"; id: string } | null>(null);
 
-  const onAddDriver = (e: React.FormEvent) => {
+  const onAddDriver = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = addDriver({ name: driverName, phone: driverPhone });
+    const res = await addDriver({ name: driverName, phone: driverPhone });
     if (!res.ok) return setError(res.error);
     setDriverName(""); setDriverPhone("");
   };
 
-  const onAddVehicle = (e: React.FormEvent) => {
+  const onAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = addVehicle({ carName, plateNumber });
+    const res = await addVehicle({ carName, plateNumber });
     if (!res.ok) return setError(res.error);
     setCarName(""); setPlateNumber("");
   };
@@ -124,9 +124,9 @@ export function ManageFleetModal({ open, onClose }: { open: boolean; onClose: ()
       <ConfirmDialog
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget?.type === "driver") deleteDriver(deleteTarget.id);
-          if (deleteTarget?.type === "vehicle") deleteVehicle(deleteTarget.id);
+        onConfirm={async () => {
+          if (deleteTarget?.type === "driver") await deleteDriver(deleteTarget.id);
+          if (deleteTarget?.type === "vehicle") await deleteVehicle(deleteTarget.id);
           setDeleteTarget(null);
         }}
         title={t("confirmDeleteTitle")}

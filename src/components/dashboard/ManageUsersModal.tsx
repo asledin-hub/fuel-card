@@ -37,7 +37,7 @@ export function ManageUsersModal({ open, onClose }: { open: boolean; onClose: ()
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{u.email}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <button onClick={() => approveUser(u.id)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/40">
+                          <button onClick={() => void approveUser(u.id)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/40">
                             <Check size={14} /> {t("approve")}
                           </button>
                           <button onClick={() => setRejectId(u.id)} className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/40">
@@ -89,8 +89,8 @@ export function ManageUsersModal({ open, onClose }: { open: boolean; onClose: ()
       <ConfirmDialog
         open={!!rejectId}
         onClose={() => setRejectId(null)}
-        onConfirm={() => {
-          if (rejectId) rejectUser(rejectId);
+        onConfirm={async () => {
+          if (rejectId) await rejectUser(rejectId);
           setRejectId(null);
         }}
         title={t("confirmDeleteTitle")}

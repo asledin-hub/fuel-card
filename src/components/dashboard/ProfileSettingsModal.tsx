@@ -24,14 +24,14 @@ function ProfileSettingsForm({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setOk(null);
     if (newPassword && newPassword !== confirmPassword) {
       return setError("err_password_mismatch");
     }
-    const res = updateProfile({
+    const res = await updateProfile({
       name,
       email,
       currentPassword: currentPassword || undefined,

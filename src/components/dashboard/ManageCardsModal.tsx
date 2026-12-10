@@ -23,10 +23,10 @@ export function ManageCardsModal({ open, onClose }: { open: boolean; onClose: ()
   const [editing, setEditing] = useState<Record<string, string>>({});
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
     if (!cardNumber || !supplierCompany || balance === "") return setError("err_card_fields_required");
-    const res = addCard({ cardNumber, supplierCompany, balance: Number(balance), colorCode });
+    const res = await addCard({ cardNumber, supplierCompany, balance: Number(balance), colorCode });
     if (!res.ok) return setError(res.error);
     setCardNumber(""); setSupplierCompany(""); setBalance(""); setColorCode(COLORS[Math.floor(Math.random() * COLORS.length)]);
   };
@@ -68,7 +68,7 @@ export function ManageCardsModal({ open, onClose }: { open: boolean; onClose: ()
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <input type="number" min="0" step="0.01" value={editing[c.id] ?? String(c.balance)} onChange={(e) => setEditing((p) => ({ ...p, [c.id]: e.target.value }))} className="w-32 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm outline-none focus:border-teal-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
-                      <button onClick={() => { adjustCardBalance(c.id, Number(editing[c.id] ?? c.balance)); }} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"><Save size={13} /> {t("save")}</button>
+                      <button onClick={async () => { await adjustCardBalance(c.id, Number(editing[c.id] ?? c.balance)); }} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"><Save size={13} /> {t("save")}</button>
                     </div>
                   </td>
                   <td className="px-4 py-3">
@@ -85,8 +85,8 @@ export function ManageCardsModal({ open, onClose }: { open: boolean; onClose: ()
       <ConfirmDialog
         open={!!deleteId}
         onClose={() => setDeleteId(null)}
-        onConfirm={() => {
-          if (deleteId) deleteCard(deleteId);
+        onConfirm={async () => {
+          if (deleteId) await deleteCard(deleteId);
           setDeleteId(null);
         }}
         title={t("confirmDeleteTitle")}

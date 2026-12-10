@@ -70,44 +70,47 @@ function AuthModalContent({ onClose, initialView }: { onClose: () => void; initi
     setForgotEmail("");
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!loginEmail || !loginPassword) return setError("err_email_password_required");
-    const res = login(loginEmail, loginPassword);
+    const res = await login(loginEmail, loginPassword);
     if (!res.ok) return setError(res.error);
     onClose();
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!name || !regEmail || !regPassword || !regConfirm) return setError("err_all_fields_required");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail)) return setError("err_invalid_email");
     if (regPassword.length < 6) return setError("err_password_min");
     if (regPassword !== regConfirm) return setError("err_password_mismatch");
-    const res = register({ name, email: regEmail, password: regPassword });
+    const res = await register({ name, email: regEmail, password: regPassword });
     if (!res.ok) return setError(res.error);
-    // Send to admin for approval, then redirect to login with clear fields.
+    // New org signup signs in immediately; invited-user registration activates and signs in.
+    if (res.message === "msg_account_activated" || !res.message) {
+      onClose();
+      return;
+    }
     switchView("login");
-    setNotice(res.message || "msg_registration_sent");
+    setNotice(res.message);
   };
 
-  const handleForgot = (e: React.FormEvent) => {
+  const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setNotice(null);
     if (!forgotEmail) return setError("err_email_required");
-    const res = forgotPassword(forgotEmail);
+    const res = await forgotPassword(forgotEmail);
     if (!res.ok) return setError(res.error);
     setNotice("msg_reset_sent");
   };
 
-  const handleGoogle = () => {
+  const handleGoogle = async () => {
     setError(null);
-    const res = loginWithGoogle();
+    const res = await loginWithGoogle();
     if (!res.ok) return setError(res.error);
-    onClose();
   };
 
   const fillDemo = (email: string, password: string) => {
@@ -152,6 +155,7 @@ function AuthModalContent({ onClose, initialView }: { onClose: () => void; initi
             <GoogleIcon /> {t("signInWithGoogle")}
           </Button>
 
+          {demoAccounts.length > 0 && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -174,6 +178,7 @@ function AuthModalContent({ onClose, initialView }: { onClose: () => void; initi
               ))}
             </div>
           </div>
+          )}
 
           <p className="text-center text-sm text-slate-500 dark:text-slate-400">
             {t("noAccount")}{" "}

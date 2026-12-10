@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Eye, Pencil, Trash2, Printer, ChevronLeft, ChevronRight, ChevronDown, Search, Filter, FileSpreadsheet, FileDown } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search, Pencil, Trash2, Printer, Download, X, ChevronDown } from "lucide-react";
 import { useStore } from "@/components/providers/MockStoreProvider";
 import { useSettings } from "@/components/providers/SettingsProvider";
 import { formatCurrency, formatDateTime, formatLiters } from "@/lib/format";
@@ -11,53 +11,83 @@ import type { Transaction } from "@/types/transaction";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 
-const PAGE_SIZES = [8, 12, 20];
 type SortBy = "newest" | "oldest" | "total";
 
 export function TransactionSection({ globalSearch }: { globalSearch: string }) {
-  const { transactions, cards, session, updateTransaction, deleteTransaction } = useStore();
+  const { transactions, cards, drivers, vehicles, session, updateTransaction, deleteTransaction } = useStore();
   const { t } = useSettings();
   const role = session?.user.role ?? "user";
 
-  const [search, setSearch] = useState("");
   const [cardFilter, setCardFilter] = useState("all");
   const [driverFilter, setDriverFilter] = useState("all");
-  const [carFilter, setCarFilter] = useState("all");
+  const [plateFilter, setPlateFilter] = useState("all");
+  const [supplierFilter, setSupplierFilter] = useState("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("newest");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(8);
-
-  const [viewTx, setViewTx] = useState<Transaction | null>(null);
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const pageSize = 10;
 
-  const drivers = useMemo(() => Array.from(new Set(transactions.map((tx) => tx.driverName))).sort(), [transactions]);
-  const cars = useMemo(() => Array.from(new Set(transactions.map((tx) => `${tx.carName} (${tx.plateNumber})`))).sort(), [transactions]);
+  const cardOptions = useMemo(() => Array.from(new Set(transactions.map((x) => x.cardNumber))), [transactions]);
+  const driverOptions = useMemo(() => Array.from(new Set(transactions.map((x) => x.driverName))), [transactions]);
+  const plateOptions = useMemo(() => Array.from(new Set(transactions.map((x) => x.plateNumber))), [transactions]);
+  const supplierOptions = useMemo(() => Array.from(new Set(transactions.map((x) => x.supplierName))), [transactions]);
 
   const filtered = useMemo(() => {
-    const q = (globalSearch + " " + search).trim().toLowerCase();
+    const q = globalSearch.trim().toLowerCase();
     return transactions.filter((tx) => {
-      const matchesQ = !q || [tx.orderId, tx.cardNumber, tx.supplierName, tx.driverName, tx.carName, tx.plateNumber, tx.createdByName].join(" ").toLowerCase().includes(q);
-      const matchesCard = cardFilter === "all" || tx.cardNumber === cardFilter;
-      const matchesDriver = driverFilter === "all" || tx.driverName === driverFilter;
-      const matchesCar = carFilter === "all" || `${tx.carName} (${tx.plateNumber})` === carFilter;
-      return matchesQ && matchesCard && matchesDriver && matchesCar;
+      if (cardFilter !== "all" && tx.cardNumber !== cardFilter) return false;
+      if (driverFilter !== "all" && tx.driverName !== driverFilter) return false;
+      if (plateFilter !== "all" && tx.plateNumber !== plateFilter) return false;
+      if (supplierFilter !== "all" && tx.supplierName !== supplierFilter) return false;
+      if (from && new Date(tx.orderDateTime) < new Date(from)) return false;
+      if (to) {
+        const toDate = new Date(to);
+        toDate.setHours(23, 59, 59, 999);
+        if (new Date(tx.orderDateTime) > toDate) return false;
+      }
+      if (q) {
+        const hay = [tx.orderId, tx.cardNumber, tx.supplierName, tx.driverName, tx.carName, tx.plateNumber, tx.createdByName]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
-  }, [transactions, globalSearch, search, cardFilter, driverFilter, carFilter]);
+  }, [transactions, cardFilter, driverFilter, plateFilter, supplierFilter, from, to, globalSearch]);
 
   const sorted = useMemo(() => {
-    const copy = [...filtered];
-    if (sortBy === "newest") copy.sort((a, b) => new Date(b.orderDateTime).getTime() - new Date(a.orderDateTime).getTime());
-    if (sortBy === "oldest") copy.sort((a, b) => new Date(a.orderDateTime).getTime() - new Date(b.orderDateTime).getTime());
-    if (sortBy === "total") copy.sort((a, b) => b.totalPrice - a.totalPrice);
-    return copy;
+    const list = [...filtered];
+    if (sortBy === "newest") list.sort((a, b) => +new Date(b.orderDateTime) - +new Date(a.orderDateTime));
+    if (sortBy === "oldest") list.sort((a, b) => +new Date(a.orderDateTime) - +new Date(b.orderDateTime));
+    if (sortBy === "total") list.sort((a, b) => b.totalPrice - a.totalPrice);
+    return list;
   }, [filtered, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pageItems = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  useEffect(() => {
+    if (page !== currentPage) setPage(currentPage);
+  }, [page, currentPage]);
+
+  const resetFilters = () => {
+    setCardFilter("all");
+    setDriverFilter("all");
+    setPlateFilter("all");
+    setSupplierFilter("all");
+    setFrom("");
+    setTo("");
+    setSortBy("newest");
+    setPage(1);
+  };
 
   const exportRows = () =>
     buildTransactionRows(sorted, {
@@ -84,23 +114,25 @@ export function TransactionSection({ globalSearch }: { globalSearch: string }) {
     void exportTransactionsCsv(exportRows());
   };
 
-  const onSaveEdit = (e: React.FormEvent<HTMLFormElement>) => {
+  const onSaveEdit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editTx) return;
     const fd = new FormData(e.currentTarget);
+    const cardId = String(fd.get("cardId"));
+    const driverId = String(fd.get("driverId"));
+    const vehicleId = String(fd.get("vehicleId"));
     const liters = Number(fd.get("liters"));
     const unitPrice = Number(fd.get("unitPrice"));
-    updateTransaction(editTx.id, {
-      cardNumber: String(fd.get("cardNumber")),
-      supplierName: String(fd.get("supplierName")),
-      driverName: String(fd.get("driverName")),
-      carName: String(fd.get("carName")),
-      plateNumber: String(fd.get("plateNumber")),
+    setSavingEdit(true);
+    const res = await updateTransaction(editTx.id, {
+      cardId,
+      driverId,
+      vehicleId,
       liters,
       unitPrice,
-      totalPrice: Number((liters * unitPrice).toFixed(2)),
     });
-    setEditTx(null);
+    setSavingEdit(false);
+    if (res.ok) setEditTx(null);
   };
 
   const noExport = sorted.length === 0;
@@ -130,91 +162,80 @@ export function TransactionSection({ globalSearch }: { globalSearch: string }) {
                 <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
               </div>
             </label>
-            <Button variant="secondary" onClick={onExportExcel} disabled={noExport} title={noExport ? t("nothingToExport") : t("exportExcel")}>
-              <FileSpreadsheet size={16} /> <span className="hidden sm:inline">{t("exportExcel")}</span>
-            </Button>
-            <Button variant="secondary" onClick={onExportCsv} disabled={noExport} title={noExport ? t("nothingToExport") : t("exportCsv")}>
-              <FileDown size={16} /> <span className="hidden sm:inline">{t("exportCsv")}</span>
-            </Button>
+            <button onClick={onExportCsv} disabled={noExport} title={noExport ? t("noDataToExport") : t("exportCsv")} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+              <Download size={16} /> {t("exportCsv")}
+            </button>
+            <button onClick={onExportExcel} disabled={noExport} title={noExport ? t("noDataToExport") : t("exportExcel")} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+              <Download size={16} /> {t("exportExcel")}
+            </button>
             {canPrintReport(role) && (
-              <Button variant="secondary" onClick={() => window.print()}><Printer size={16} /> <span className="hidden sm:inline">{t("printReport")}</span></Button>
+              <button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800">
+                <Printer size={16} /> {t("printReport")}
+              </button>
             )}
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4 print:hidden">
-          <label className="block xl:col-span-1">
-            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("search")}</span>
-            <div className="relative">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={t("search") + "..."} className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-teal-900/40" />
-            </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6 print:hidden">
+          <FilterSelect label={t("card")} value={cardFilter} onChange={(v) => { setCardFilter(v); setPage(1); }} options={cardOptions} allLabel={t("allCards")} />
+          <FilterSelect label={t("driver")} value={driverFilter} onChange={(v) => { setDriverFilter(v); setPage(1); }} options={driverOptions} allLabel={t("allDrivers")} />
+          <FilterSelect label={t("plateNumber")} value={plateFilter} onChange={(v) => { setPlateFilter(v); setPage(1); }} options={plateOptions} allLabel={t("allPlates")} />
+          <FilterSelect label={t("supplier")} value={supplierFilter} onChange={(v) => { setSupplierFilter(v); setPage(1); }} options={supplierOptions} allLabel={t("allSuppliers")} />
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("from")}</span>
+            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-teal-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("cardNumber")}</span>
-            <div className="relative">
-              <select value={cardFilter} onChange={(e) => { setCardFilter(e.target.value); setPage(1); }} className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 ps-3 pe-9 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-                <option value="all">{t("allCards")}</option>
-                {cards.map((c) => <option key={c.id} value={c.cardNumber}>{c.cardNumber}</option>)}
-              </select>
-              <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-            </div>
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("driver")}</span>
-            <div className="relative">
-              <select value={driverFilter} onChange={(e) => { setDriverFilter(e.target.value); setPage(1); }} className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 ps-3 pe-9 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-                <option value="all">{t("allDrivers")}</option>
-                {drivers.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-              <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-            </div>
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("carPlate")}</span>
-            <div className="relative">
-              <select value={carFilter} onChange={(e) => { setCarFilter(e.target.value); setPage(1); }} className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 ps-3 pe-9 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-                <option value="all">{t("allVehicles")}</option>
-                {cars.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("to")}</span>
+            <div className="flex gap-2">
+              <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-teal-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
+              <button onClick={resetFilters} className="rounded-lg border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800" title={t("clearFilters")} aria-label={t("clearFilters")}>
+                <X size={16} />
+              </button>
             </div>
           </label>
         </div>
+        {globalSearch && (
+          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 print:hidden">
+            <Search size={14} /> {t("globalSearch")}: <span className="font-medium text-slate-700 dark:text-slate-200">{globalSearch}</span>
+          </p>
+        )}
       </div>
 
-      <div className="max-h-[calc(100vh-430px)] min-h-[260px] overflow-auto print:max-h-none print:overflow-visible">
+      <div className="overflow-x-auto">
         <table className="min-w-full text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <tr>
-              {[t("orderId"), t("orderDateTime"), t("cardNumber"), t("supplier"), t("purchaseL"), t("unitPrice"), t("totalPrice"), t("driver"), t("carAndPlate"), t("action")].map((h) => (
-                <th key={h} className="whitespace-nowrap border-b border-slate-200 px-4 py-3 font-semibold dark:border-slate-700">{h}</th>
+              {["orderId", "orderDateTime", "cardNumber", "supplier", "purchaseL", "unitPrice", "totalPrice", "driver", "carName", "plateNumber", "createdBy", "actions"].map((h) => (
+                <th key={h} className={`px-4 py-3 font-semibold whitespace-nowrap ${h === "actions" ? "print:hidden" : ""}`}>{t(h)}</th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {pageItems.map((tx) => (
               <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
-                <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{tx.orderId}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{formatDateTime(tx.orderDateTime)}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{tx.cardNumber}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{tx.supplierName}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{formatLiters(tx.liters)}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{formatCurrency(tx.unitPrice)}</td>
-                <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{formatCurrency(tx.totalPrice)}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">{tx.driverName}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200">
-                  <div>{tx.carName}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{tx.plateNumber}</div>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 print:hidden">
+                <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap">{tx.orderId}</td>
+                <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{formatDateTime(tx.orderDateTime)}</td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">{tx.cardNumber}</td>
+                <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{tx.supplierName}</td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{formatLiters(tx.liters)}</td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{formatCurrency(tx.unitPrice)}</td>
+                <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">{formatCurrency(tx.totalPrice)}</td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">{tx.driverName}</td>
+                <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{tx.carName}</td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">{tx.plateNumber}</td>
+                <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{tx.createdByName}</td>
+                <td className="px-4 py-3 print:hidden">
                   <div className="flex items-center gap-1">
-                    <button onClick={() => setViewTx(tx)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-teal-400" title={t("view")} aria-label={t("view")}><Eye size={16} /></button>
                     {canEditTransaction(role) && (
-                      <button onClick={() => setEditTx(tx)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400" title={t("edit")} aria-label={t("edit")}><Pencil size={16} /></button>
+                      <button onClick={() => setEditTx(tx)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-teal-400" aria-label={t("edit")} title={t("edit")}>
+                        <Pencil size={15} />
+                      </button>
                     )}
                     {canDeleteTransaction(role) && (
-                      <button onClick={() => setDeleteId(tx.id)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-950/30 dark:hover:text-rose-400" title={t("delete")} aria-label={t("delete")}><Trash2 size={16} /></button>
+                      <button onClick={() => setDeleteId(tx.id)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-950/30 dark:hover:text-rose-400" aria-label={t("delete")} title={t("delete")}>
+                        <Trash2 size={15} />
+                      </button>
                     )}
                   </div>
                 </td>
@@ -222,100 +243,70 @@ export function TransactionSection({ globalSearch }: { globalSearch: string }) {
             ))}
             {pageItems.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-4 py-14 text-center">
-                  <div className="mx-auto max-w-sm">
-                    <Filter size={28} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-                    <p className="font-medium text-slate-700 dark:text-slate-200">{t("noTransactions")}</p>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("noTransactionsDesc")}</p>
-                  </div>
-                </td>
+                <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{t("noTransactions")}</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-          <span>{t("showing")} {(sorted.length === 0) ? 0 : (safePage - 1) * pageSize + 1}-{Math.min(safePage * pageSize, sorted.length)} {t("of")} {sorted.length}</span>
-          <label className="flex items-center gap-2">
-            <span>{t("rows")}</span>
-            <div className="relative">
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="appearance-none rounded-lg border border-slate-300 py-1.5 ps-2 pe-7 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-                {PAGE_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-            </div>
-          </label>
-        </div>
+      <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300 sm:flex-row sm:items-center sm:justify-between print:hidden">
+        <p>{t("showing")} <span className="font-medium text-slate-800 dark:text-slate-100">{pageItems.length}</span> {t("of")} <span className="font-medium text-slate-800 dark:text-slate-100">{sorted.length}</span> {t("filteredTransactions")}</p>
         <div className="flex items-center gap-2">
-          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={safePage === 1} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
-            <ChevronLeft size={15} /> {t("prev")}
-          </button>
-          <span className="px-2 text-sm text-slate-600 dark:text-slate-300">{t("page")} {safePage} / {totalPages}</span>
-          <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={safePage === totalPages} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
-            {t("next")} <ChevronRight size={15} />
-          </button>
+          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800">{t("previous")}</button>
+          <span className="px-2">{t("page")} {currentPage} / {totalPages}</span>
+          <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800">{t("next")}</button>
         </div>
       </div>
 
-      <Modal open={!!viewTx} onClose={() => setViewTx(null)} title={t("transactions")} subtitle={viewTx?.orderId}>
-        {viewTx && (
-          <div className="grid gap-4 text-sm sm:grid-cols-2">
-            {[
-              [t("orderId"), viewTx.orderId],
-              [t("orderDateTime"), formatDateTime(viewTx.orderDateTime)],
-              [t("cardNumber"), viewTx.cardNumber],
-              [t("supplier"), viewTx.supplierName],
-              [t("purchaseL"), formatLiters(viewTx.liters)],
-              [t("unitPrice"), formatCurrency(viewTx.unitPrice)],
-              [t("totalPrice"), formatCurrency(viewTx.totalPrice)],
-              [t("driver"), viewTx.driverName],
-              [t("carName"), viewTx.carName],
-              [t("plateNumber"), viewTx.plateNumber],
-              [t("createdBy"), viewTx.createdByName],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
-                <p className="mt-1 font-medium text-slate-900 dark:text-slate-100">{value}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={!!editTx} onClose={() => setEditTx(null)} title={t("edit")} subtitle={editTx?.orderId}>
+      <Modal open={!!editTx} onClose={() => setEditTx(null)} title={t("editTransaction")} subtitle={editTx?.orderId}>
         {editTx && (
-          <form onSubmit={onSaveEdit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input label={t("cardNumber")} name="cardNumber" defaultValue={editTx.cardNumber} required />
-              <Input label={t("supplier")} name="supplierName" defaultValue={editTx.supplierName} required />
-              <Input label={t("driverName")} name="driverName" defaultValue={editTx.driverName} required />
-              <Input label={t("carName")} name="carName" defaultValue={editTx.carName} required />
-              <Input label={t("plateNumber")} name="plateNumber" defaultValue={editTx.plateNumber} required />
-              <Input label={t("purchaseL")} name="liters" type="number" step="0.01" min="0" defaultValue={editTx.liters} required />
-              <Input label={t("unitPrice")} name="unitPrice" type="number" step="0.01" min="0" defaultValue={editTx.unitPrice} required />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
+          <form onSubmit={onSaveEdit} className="grid gap-4 sm:grid-cols-2">
+            <Select label={t("cardNumber")} name="cardId" defaultValue={editTx.cardId}>
+              {cards.map((c) => <option key={c.id} value={c.id}>{c.cardNumber}</option>)}
+            </Select>
+            <Select label={t("driver")} name="driverId" defaultValue={drivers.find((d) => d.name === editTx.driverName)?.id ?? ""}>
+              {drivers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+            <Select label={t("carName")} name="vehicleId" defaultValue={vehicles.find((v) => v.plateNumber === editTx.plateNumber)?.id ?? ""}>
+              {vehicles.map((v) => <option key={v.id} value={v.id}>{v.carName} ({v.plateNumber})</option>)}
+            </Select>
+            <Input label={t("purchaseL")} name="liters" type="number" step="0.01" defaultValue={editTx.liters} />
+            <Input label={t("unitPrice")} name="unitPrice" type="number" step="0.01" defaultValue={editTx.unitPrice} />
+            <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={() => setEditTx(null)}>{t("cancel")}</Button>
-              <Button type="submit">{t("save")}</Button>
+              <Button type="submit" disabled={savingEdit}>{t("saveChanges")}</Button>
             </div>
           </form>
         )}
       </Modal>
-
       <ConfirmDialog
         open={!!deleteId}
-        onClose={() => setDeleteId(null)}
-        onConfirm={() => {
-          if (deleteId) deleteTransaction(deleteId);
-          setDeleteId(null);
-        }}
-        title={t("confirmDeleteTitle")}
-        message={`${t("confirmDeleteTxMsg")} ${t("irreversible")}`}
+        title={t("deleteTransaction")}
+        message={t("confirmDeleteTransactionMsg")}
         confirmLabel={t("delete")}
         cancelLabel={t("cancel")}
+        onConfirm={async () => {
+          if (deleteId) await deleteTransaction(deleteId);
+          setDeleteId(null);
+        }}
+        onClose={() => setDeleteId(null)}
       />
     </section>
+  );
+}
+
+function FilterSelect({ label, value, onChange, options, allLabel }: { label: string; value: string; onChange: (v: string) => void; options: string[]; allLabel: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>
+      <div className="relative">
+        <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2 pe-9 text-sm text-slate-700 outline-none focus:border-teal-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+          <option value="all">{allLabel}</option>
+          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+        <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+      </div>
+    </label>
   );
 }

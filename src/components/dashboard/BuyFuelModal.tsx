@@ -16,16 +16,17 @@ export function BuyFuelModal({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 function BuyFuelForm({ onClose }: { onClose: () => void }) {
-  const { cards, fuelPrices, drivers, vehicles, addTransaction, session } = useStore();
+  const { cards, fuelPrices, drivers, vehicles, addTransaction } = useStore();
   const { t } = useSettings();
   const defaultPrice = String(fuelPrices[0]?.unitPrice ?? 1.25);
   const [cardId, setCardId] = useState("");
   const [liters, setLiters] = useState("");
   const [unitPrice, setUnitPrice] = useState(defaultPrice);
-  const [driverName, setDriverName] = useState(session?.user.name ?? "");
+  const [driverId, setDriverId] = useState("");
   const [vehicleId, setVehicleId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const selectedCard = useMemo(() => cards.find((c) => c.id === cardId), [cards, cardId]);
   const selectedVehicle = useMemo(() => vehicles.find((v) => v.id === vehicleId), [vehicles, vehicleId]);
@@ -33,28 +34,30 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
 
   const close = () => onClose();
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null); setOk(null);
+    setError(null);
+    setOk(null);
     if (!cardId) return setError("err_card_required");
     if (!liters || Number(liters) <= 0) return setError("err_liters_invalid");
     if (!unitPrice || Number(unitPrice) <= 0) return setError("err_unit_price_invalid");
-    if (!driverName) return setError("err_driver_required");
-    if (!selectedVehicle) return setError("err_vehicle_required");
-    if (!selectedCard) return setError("err_card_not_found");
-    const res = addTransaction({
-      cardId: selectedCard.id,
-      cardNumber: selectedCard.cardNumber,
-      supplierName: selectedCard.supplierCompany,
+    if (!driverId) return setError("err_driver_required");
+    if (!vehicleId) return setError("err_vehicle_required");
+
+    setSaving(true);
+    const res = await addTransaction({
+      cardId,
+      driverId,
+      vehicleId,
       liters: Number(liters),
       unitPrice: Number(unitPrice),
-      driverName,
-      carName: selectedVehicle.carName,
-      plateNumber: selectedVehicle.plateNumber,
     });
+    setSaving(false);
     if (!res.ok) return setError(res.error);
     setOk("purchaseRecorded");
-    setTimeout(() => { close(); }, 700);
+    setTimeout(() => {
+      close();
+    }, 700);
   };
 
   return (
@@ -79,9 +82,9 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
           <Input label={t("purchaseL")} type="number" min="0" step="0.01" value={liters} onChange={(e) => setLiters(e.target.value)} placeholder="e.g. 50" icon={<Droplets size={16} />} required />
           <Input label={t("unitPrice")} type="number" min="0" step="0.01" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="e.g. 1.25" required />
 
-          <Select label={t("driverName")} value={driverName} onChange={(e) => setDriverName(e.target.value)} required>
+          <Select label={t("driverName")} value={driverId} onChange={(e) => setDriverId(e.target.value)} required>
             <option value="">{t("selectDriver")}</option>
-            {drivers.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+            {drivers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </Select>
 
           <Select label={t("carName")} value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} required>
@@ -107,7 +110,7 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={close}>{t("cancel")}</Button>
-          <Button type="submit">{t("savePurchase")}</Button>
+          <Button type="submit" disabled={saving}>{t("savePurchase")}</Button>
         </div>
       </form>
     </Modal>

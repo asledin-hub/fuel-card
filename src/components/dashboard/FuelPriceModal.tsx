@@ -20,9 +20,9 @@ function FuelPriceForm({ onClose }: { onClose: () => void }) {
   const [price, setPrice] = useState(String(current?.unitPrice ?? 1.25));
   const [saved, setSaved] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateFuelPrice(Number(price));
+    await updateFuelPrice(Number(price));
     setSaved(true);
     setTimeout(() => { setSaved(false); onClose(); }, 600);
   };
