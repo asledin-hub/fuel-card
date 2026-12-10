@@ -22,20 +22,47 @@ Enum CardStatus {
   INACTIVE
 }
 
+Enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+Table Organization {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  name varchar(160) [not null]
+  isDemo boolean [not null, note: 'true for the isolated read-only demo workspace']
+  trialEndsAt timestamptz [note: 'end of the free-trial window (UTC)']
+  subscriptionStatus SubscriptionStatus [not null, default: 'TRIALING', note: 'TRIALING | ACTIVE | PAST_DUE | CANCELED']
+  currentPeriodEnd timestamptz [note: 'billing period end, when a subscription exists']
+  stripeCustomerId text [note: 'Stripe customer id (nullable until billing is connected)']
+  stripeSubscriptionId text [note: 'Stripe subscription id (nullable until billing is connected)']
+  createdAt timestamptz [not null, default: `now()`]
+  updatedAt timestamptz [not null, default: `now()`]
+}
+
+Note: 'Tenant/workspace. Owns all domain data; holds trial and subscription state.'
+
 Table User {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  organizationId uuid [not null]
   name text [not null]
   email varchar(320) [not null, unique]
-  passwordHash text [note: 'NULL for Google-only accounts']
+  passwordHash text [note: 'NULL for Google-only / invited accounts']
   role Role [not null, default: 'USER']
   status UserStatus [not null, default: 'PENDING']
   provider Provider [not null, default: 'CREDENTIALS']
   imageUrl text
   createdAt timestamptz [not null, default: `now()`]
   updatedAt timestamptz [not null, default: `now()`]
+
+  indexes {
+    organizationId [name: 'User_organizationId_idx']
+  }
 }
 
-Note: 'Application account. Admin approves PENDING users before they can sign in.'
+Note: 'Application account scoped to one organization. Admin invites; PENDING users activate by setting a password.'
 
 Table Account {
   id uuid [pk, not null, default: `gen_random_uuid()`]
@@ -59,7 +86,7 @@ Table Session {
   expires timestamptz [not null]
 }
 
-Note: 'Server-side session token.'
+Note: 'Server-side session token (hashed at rest).'
 
 Table VerificationToken {
   identifier text [not null, unique]
@@ -82,34 +109,52 @@ Note: 'Single-use password reset token. No surrogate PK.'
 
 Table FuelCard {
   id uuid [pk, not null, default: `gen_random_uuid()`]
-  cardNumber varchar(32) [not null, unique]
+  organizationId uuid [not null]
+  cardNumber varchar(32) [not null]
   supplierCompany varchar(160) [not null]
   balance numeric(12,2) [not null, default: 0]
   colorCode varchar(8) [note: 'UI accent color']
   status CardStatus [not null, default: 'ACTIVE']
   createdAt timestamptz [not null, default: `now()`]
+
+  indexes {
+    organizationId, cardNumber [name: 'FuelCard_org_cardNumber_key']
+    organizationId [name: 'FuelCard_organizationId_idx']
+  }
 }
 
 Note: 'Fuel card issued by a supplier; balance is money, never float.'
 
 Table Driver {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  organizationId uuid [not null]
   name varchar(160) [not null]
   phone varchar(160)
+
+  indexes {
+    organizationId [name: 'Driver_organizationId_idx']
+  }
 }
 
 Note: 'Driver who can receive a card assignment.'
 
 Table Vehicle {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  organizationId uuid [not null]
   carName varchar(160) [not null]
-  plateNumber varchar(16) [not null, unique]
+  plateNumber varchar(16) [not null]
+
+  indexes {
+    organizationId, plateNumber [name: 'Vehicle_org_plateNumber_key']
+    organizationId [name: 'Vehicle_organizationId_idx']
+  }
 }
 
 Note: 'Vehicle that can be paired with a card assignment.'
 
 Table CardAssignment {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  organizationId uuid [not null]
   cardId uuid [not null]
   driverId uuid [not null]
   vehicleId uuid [not null]
@@ -117,6 +162,7 @@ Table CardAssignment {
   assignedByUserId uuid [not null]
 
   indexes {
+    organizationId [name: 'CardAssignment_organizationId_idx']
     cardId [name: 'CardAssignment_cardId_idx']
     driverId [name: 'CardAssignment_driverId_idx']
     vehicleId [name: 'CardAssignment_vehicleId_idx']
@@ -127,7 +173,8 @@ Note: 'Card <-> driver <-> vehicle link, with the admin who created it.'
 
 Table Transaction {
   id uuid [pk, not null, default: `gen_random_uuid()`]
-  orderId varchar(40) [not null, unique]
+  organizationId uuid [not null]
+  orderId varchar(40) [not null]
   orderDateTime timestamptz [not null]
   cardId uuid [not null]
   supplierName varchar(160) [not null, note: 'snapshot at purchase time']
@@ -143,6 +190,8 @@ Table Transaction {
   createdAt timestamptz [not null, default: `now()`]
 
   indexes {
+    organizationId, orderId [name: 'Transaction_org_orderId_key']
+    organizationId [name: 'Transaction_organizationId_idx']
     orderDateTime [name: 'Transaction_orderDateTime_idx']
     cardId [name: 'Transaction_cardId_idx']
     driverId [name: 'Transaction_driverId_idx']
@@ -154,23 +203,35 @@ Note: 'One fuel purchase. Driver/vehicle/supplier values are snapshots taken at 
 
 Table FuelPrice {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  organizationId uuid [not null]
   unitPrice numeric(12,4) [not null]
   effectiveFrom timestamptz [not null]
   updatedByUserId uuid [not null]
+
+  indexes {
+    organizationId [name: 'FuelPrice_organizationId_idx']
+  }
 }
 
 Note: 'Fuel price history; the latest effectiveFrom row is the current price.'
 
+Ref: User.organizationId > Organization.id [delete: cascade]
 Ref: Account.userId > User.id [delete: cascade]
 Ref: Session.userId > User.id [delete: cascade]
 Ref: VerificationToken.userId > User.id [delete: cascade]
 Ref: PasswordResetToken.userId > User.id [delete: cascade]
+Ref: FuelCard.organizationId > Organization.id [delete: cascade]
+Ref: Driver.organizationId > Organization.id [delete: cascade]
+Ref: Vehicle.organizationId > Organization.id [delete: cascade]
 Ref: CardAssignment.assignedByUserId > User.id [delete: cascade]
 Ref: CardAssignment.cardId > FuelCard.id [delete: cascade]
 Ref: CardAssignment.driverId > Driver.id [delete: cascade]
+Ref: CardAssignment.organizationId > Organization.id [delete: cascade]
 Ref: CardAssignment.vehicleId > Vehicle.id [delete: cascade]
 Ref: Transaction.cardId > FuelCard.id [delete: restrict]
 Ref: Transaction.createdByUserId > User.id [delete: cascade]
 Ref: Transaction.driverId > Driver.id [delete: restrict]
+Ref: Transaction.organizationId > Organization.id [delete: cascade]
 Ref: Transaction.vehicleId > Vehicle.id [delete: restrict]
+Ref: FuelPrice.organizationId > Organization.id [delete: cascade]
 Ref: FuelPrice.updatedByUserId > User.id [delete: cascade]

@@ -84,7 +84,7 @@
 <header>
   <div>
     <h1>FuelCard — Entity Relationship Diagram</h1>
-    <p>11 tables · 4 enums · 13 relationships · PostgreSQL (Drizzle)</p>
+    <p>12 tables · 5 enums · 20 relationships · PostgreSQL (Drizzle)</p>
   </div>
   <div class="actions">
     <button id="dl-svg" type="button">Download SVG</button>
@@ -102,11 +102,24 @@
 %% Render: mermaid.live | GitHub markdown | docs/er/fuel-card-er.html
 
 erDiagram
+    ORGANIZATION {
+        uuid id PK "default gen_random_uuid()"
+        varchar name "varchar(160), NOT NULL"
+        boolean isDemo "NOT NULL, true for the isolated read-only demo workspace"
+        timestamptz trialEndsAt "end of the free-trial window (UTC)"
+        SubscriptionStatus subscriptionStatus "NOT NULL, default TRIALING, TRIALING | ACTIVE | PAST_DUE | CANCELED"
+        timestamptz currentPeriodEnd "billing period end, when a subscription exists"
+        text stripeCustomerId "Stripe customer id (nullable until billing is connected)"
+        text stripeSubscriptionId "Stripe subscription id (nullable until billing is connected)"
+        timestamptz createdAt "NOT NULL, default now()"
+        timestamptz updatedAt "NOT NULL, default now()"
+    }
     USER {
         uuid id PK "default gen_random_uuid()"
+        uuid organizationId FK "NOT NULL"
         text name "NOT NULL"
         varchar email UK "varchar(320), NOT NULL"
-        text passwordHash "NULL for Google-only accounts"
+        text passwordHash "NULL for Google-only / invited accounts"
         Role role "NOT NULL, default USER"
         UserStatus status "NOT NULL, default PENDING"
         Provider provider "NOT NULL, default CREDENTIALS"
@@ -147,7 +160,8 @@ erDiagram
     }
     FUEL_CARD {
         uuid id PK "default gen_random_uuid()"
-        varchar cardNumber UK "varchar(32), NOT NULL"
+        uuid organizationId FK "NOT NULL"
+        varchar cardNumber "varchar(32), NOT NULL"
         varchar supplierCompany "varchar(160), NOT NULL"
         numeric balance "numeric(12,2), NOT NULL, default 0"
         varchar colorCode "varchar(8), UI accent color"
@@ -156,16 +170,19 @@ erDiagram
     }
     DRIVER {
         uuid id PK "default gen_random_uuid()"
+        uuid organizationId FK "NOT NULL"
         varchar name "varchar(160), NOT NULL"
         varchar phone "varchar(160)"
     }
     VEHICLE {
         uuid id PK "default gen_random_uuid()"
+        uuid organizationId FK "NOT NULL"
         varchar carName "varchar(160), NOT NULL"
-        varchar plateNumber UK "varchar(16), NOT NULL"
+        varchar plateNumber "varchar(16), NOT NULL"
     }
     CARD_ASSIGNMENT {
         uuid id PK "default gen_random_uuid()"
+        uuid organizationId FK "NOT NULL"
         uuid cardId FK "NOT NULL"
         uuid driverId FK "NOT NULL"
         uuid vehicleId FK "NOT NULL"
@@ -174,7 +191,8 @@ erDiagram
     }
     TRANSACTION {
         uuid id PK "default gen_random_uuid()"
-        varchar orderId UK "varchar(40), NOT NULL"
+        uuid organizationId FK "NOT NULL"
+        varchar orderId "varchar(40), NOT NULL"
         timestamptz orderDateTime "NOT NULL"
         uuid cardId FK "NOT NULL"
         varchar supplierName "varchar(160), NOT NULL, snapshot at purchase time"
@@ -191,23 +209,31 @@ erDiagram
     }
     FUEL_PRICE {
         uuid id PK "default gen_random_uuid()"
+        uuid organizationId FK "NOT NULL"
         numeric unitPrice "numeric(12,4), NOT NULL"
         timestamptz effectiveFrom "NOT NULL"
         uuid updatedByUserId FK "NOT NULL"
     }
 
+    ORGANIZATION ||--o{ USER : "has member"
     USER ||--o{ ACCOUNT : "signs in with"
     USER ||--o{ SESSION : "owns"
     USER ||--o{ VERIFICATION_TOKEN : "verifies"
     USER ||--o{ PASSWORD_RESET_TOKEN : "resets"
+    ORGANIZATION ||--o{ FUEL_CARD : "owns"
+    ORGANIZATION ||--o{ DRIVER : "employs"
+    ORGANIZATION ||--o{ VEHICLE : "owns"
     USER ||--o{ CARD_ASSIGNMENT : "assigns"
     FUEL_CARD ||--o{ CARD_ASSIGNMENT : "is assigned"
     DRIVER ||--o{ CARD_ASSIGNMENT : "receives"
+    ORGANIZATION ||--o{ CARD_ASSIGNMENT : "scopes"
     VEHICLE ||--o{ CARD_ASSIGNMENT : "is paired with"
     FUEL_CARD ||--o{ TRANSACTION : "is charged"
     USER ||--o{ TRANSACTION : "creates"
     DRIVER ||--o{ TRANSACTION : "drives"
+    ORGANIZATION ||--o{ TRANSACTION : "records"
     VEHICLE ||--o{ TRANSACTION : "is fueled"
+    ORGANIZATION ||--o{ FUEL_PRICE : "sets"
     USER ||--o{ FUEL_PRICE : "updates"
     </pre>
   </div>

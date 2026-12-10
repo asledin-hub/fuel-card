@@ -20,7 +20,7 @@
  * Requires Node >= 22.18 (native TypeScript import).
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -37,6 +37,7 @@ const NO_RENDER = ARGS.has("--no-render") || CHECK;
  * ------------------------------------------------------------------ */
 
 const TABLE_ORDER = [
+  "Organization",
   "User",
   "Account",
   "Session",
@@ -51,16 +52,20 @@ const TABLE_ORDER = [
 ];
 
 const TABLE_GROUPS = [
-  { name: "Identity & Access", tables: ["User", "Account", "Session", "VerificationToken", "PasswordResetToken"] },
+  {
+    name: "Identity & Access",
+    tables: ["Organization", "User", "Account", "Session", "VerificationToken", "PasswordResetToken"],
+  },
   { name: "Fuel operations", tables: ["FuelCard", "Driver", "Vehicle", "CardAssignment", "Transaction", "FuelPrice"] },
 ];
 
-const ENUM_ORDER = ["Role", "UserStatus", "Provider", "CardStatus"];
+const ENUM_ORDER = ["Role", "UserStatus", "Provider", "CardStatus", "SubscriptionStatus"];
 
 const TABLE_NOTES = {
-  User: "Application account. Admin approves PENDING users before they can sign in.",
+  Organization: "Tenant/workspace. Owns all domain data; holds trial and subscription state.",
+  User: "Application account scoped to one organization. Admin invites; PENDING users activate by setting a password.",
   Account: "OAuth provider account (Google). Mirrors the NextAuth Account model.",
-  Session: "Server-side session token.",
+  Session: "Server-side session token (hashed at rest).",
   VerificationToken: "Email verification / magic-link token. No surrogate PK.",
   PasswordResetToken: "Single-use password reset token. No surrogate PK.",
   FuelCard: "Fuel card issued by a supplier; balance is money, never float.",
@@ -72,7 +77,13 @@ const TABLE_NOTES = {
 };
 
 const COLUMN_NOTES = {
-  "User.passwordHash": "NULL for Google-only accounts",
+  "Organization.isDemo": "true for the isolated read-only demo workspace",
+  "Organization.trialEndsAt": "end of the free-trial window (UTC)",
+  "Organization.subscriptionStatus": "TRIALING | ACTIVE | PAST_DUE | CANCELED",
+  "Organization.currentPeriodEnd": "billing period end, when a subscription exists",
+  "Organization.stripeCustomerId": "Stripe customer id (nullable until billing is connected)",
+  "Organization.stripeSubscriptionId": "Stripe subscription id (nullable until billing is connected)",
+  "User.passwordHash": "NULL for Google-only / invited accounts",
   "Account.expires_at": "epoch seconds",
   "Account.refresh_token_expires_at": "epoch seconds",
   "FuelCard.colorCode": "UI accent color",
@@ -86,18 +97,25 @@ const COLUMN_NOTES = {
 
 /** Relationship labels, keyed by "<ChildTable>.<fkColumn>". */
 const REL_LABELS = {
+  "User.organizationId": "has member",
   "Account.userId": "signs in with",
   "Session.userId": "owns",
   "VerificationToken.userId": "verifies",
   "PasswordResetToken.userId": "resets",
+  "FuelCard.organizationId": "owns",
+  "Driver.organizationId": "employs",
+  "Vehicle.organizationId": "owns",
+  "CardAssignment.organizationId": "scopes",
   "CardAssignment.cardId": "is assigned",
   "CardAssignment.driverId": "receives",
   "CardAssignment.vehicleId": "is paired with",
   "CardAssignment.assignedByUserId": "assigns",
+  "Transaction.organizationId": "records",
   "Transaction.cardId": "is charged",
   "Transaction.driverId": "drives",
   "Transaction.vehicleId": "is fueled",
   "Transaction.createdByUserId": "creates",
+  "FuelPrice.organizationId": "sets",
   "FuelPrice.updatedByUserId": "updates",
 };
 
@@ -279,6 +297,25 @@ const relationships = tables
   );
 
 const mermaidName = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
+
+function readLatestMigrationSql() {
+  const migrationsDir = join(ROOT, "drizzle", "migrations");
+  if (!existsSync(migrationsDir)) return null;
+  const files = readdirSync(migrationsDir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  if (files.length === 0) return null;
+  const latest = files[files.length - 1];
+  const body = readFileSync(join(migrationsDir, latest), "utf8").trimEnd() + "\n";
+  const header = [
+    "-- FuelCard — PostgreSQL DDL",
+    "-- GENERATED from drizzle/migrations/" + latest + " by `pnpm er:build`. Do not edit by hand.",
+    "-- Apply with: pnpm db:migrate",
+    "",
+    "",
+  ].join("\n");
+  return { file: latest, content: header + body };
+}
 
 /* ------------------------------------------------------------------ *
  * Renderers
@@ -605,6 +642,7 @@ const mermaid = renderMermaid();
 const dbml = renderDbml();
 const plantuml = renderPlantUml();
 const html = renderHtml(mermaid);
+const migration = readLatestMigrationSql();
 
 const outputs = [
   { file: "fuel-card-er.mmd", content: mermaid },
@@ -612,6 +650,11 @@ const outputs = [
   { file: "fuel-card-er.puml", content: plantuml },
   { file: "fuel-card-er.html", content: html },
 ];
+if (migration) {
+  outputs.push({ file: "schema.sql", content: migration.content });
+} else {
+  console.warn("schema.sql: skipped — no SQL migration found in drizzle/migrations");
+}
 
 mkdirSync(ER_DIR, { recursive: true });
 

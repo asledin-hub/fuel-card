@@ -32,12 +32,33 @@ package "Enums" {
     INACTIVE
   }
 
+  enum SubscriptionStatus {
+    TRIALING
+    ACTIVE
+    PAST_DUE
+    CANCELED
+  }
+
 }
 
 package "Identity & Access" {
 
+  class Organization <<table>> {
+    + id : uuid <<PK>>
+    + name : varchar(160)
+    + isDemo : boolean
+    + trialEndsAt : timestamptz <<nullable>>
+    + subscriptionStatus : SubscriptionStatus
+    + currentPeriodEnd : timestamptz <<nullable>>
+    + stripeCustomerId : text <<nullable>>
+    + stripeSubscriptionId : text <<nullable>>
+    + createdAt : timestamptz
+    + updatedAt : timestamptz
+  }
+
   class User <<table>> {
     + id : uuid <<PK>>
+    + organizationId : uuid <<FK>>
     + name : text
     + email : varchar(320) <<UK>>
     + passwordHash : text <<nullable>>
@@ -89,7 +110,8 @@ package "Fuel operations" {
 
   class FuelCard <<table>> {
     + id : uuid <<PK>>
-    + cardNumber : varchar(32) <<UK>>
+    + organizationId : uuid <<FK>>
+    + cardNumber : varchar(32)
     + supplierCompany : varchar(160)
     + balance : numeric(12,2)
     + colorCode : varchar(8) <<nullable>>
@@ -99,18 +121,21 @@ package "Fuel operations" {
 
   class Driver <<table>> {
     + id : uuid <<PK>>
+    + organizationId : uuid <<FK>>
     + name : varchar(160)
     + phone : varchar(160) <<nullable>>
   }
 
   class Vehicle <<table>> {
     + id : uuid <<PK>>
+    + organizationId : uuid <<FK>>
     + carName : varchar(160)
-    + plateNumber : varchar(16) <<UK>>
+    + plateNumber : varchar(16)
   }
 
   class CardAssignment <<table>> {
     + id : uuid <<PK>>
+    + organizationId : uuid <<FK>>
     + cardId : uuid <<FK>>
     + driverId : uuid <<FK>>
     + vehicleId : uuid <<FK>>
@@ -120,7 +145,8 @@ package "Fuel operations" {
 
   class Transaction <<table>> {
     + id : uuid <<PK>>
-    + orderId : varchar(40) <<UK>>
+    + organizationId : uuid <<FK>>
+    + orderId : varchar(40)
     + orderDateTime : timestamptz
     + cardId : uuid <<FK>>
     + supplierName : varchar(160)
@@ -138,24 +164,32 @@ package "Fuel operations" {
 
   class FuelPrice <<table>> {
     + id : uuid <<PK>>
+    + organizationId : uuid <<FK>>
     + unitPrice : numeric(12,4)
     + effectiveFrom : timestamptz
     + updatedByUserId : uuid <<FK>>
   }
 }
 
+Organization "1" --> "0..*" User : has member
 User "1" --> "0..*" Account : signs in with
 User "1" --> "0..*" Session : owns
 User "1" --> "0..*" VerificationToken : verifies
 User "1" --> "0..*" PasswordResetToken : resets
+Organization "1" --> "0..*" FuelCard : owns
+Organization "1" --> "0..*" Driver : employs
+Organization "1" --> "0..*" Vehicle : owns
 User "1" --> "0..*" CardAssignment : assigns
 FuelCard "1" --> "0..*" CardAssignment : is assigned
 Driver "1" --> "0..*" CardAssignment : receives
+Organization "1" --> "0..*" CardAssignment : scopes
 Vehicle "1" --> "0..*" CardAssignment : is paired with
 FuelCard "1" --> "0..*" Transaction : is charged
 User "1" --> "0..*" Transaction : creates
 Driver "1" --> "0..*" Transaction : drives
+Organization "1" --> "0..*" Transaction : records
 Vehicle "1" --> "0..*" Transaction : is fueled
+Organization "1" --> "0..*" FuelPrice : sets
 User "1" --> "0..*" FuelPrice : updates
 
 @enduml
