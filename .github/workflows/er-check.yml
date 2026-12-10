@@ -1,0 +1,49 @@
+name: ER artifacts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "drizzle/schema.ts"
+      - "drizzle/schema/**"
+      - "docs/er/**"
+      - "scripts/er-build.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/er-check.yml"
+  pull_request:
+    paths:
+      - "drizzle/schema.ts"
+      - "drizzle/schema/**"
+      - "docs/er/**"
+      - "scripts/er-build.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/er-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Verify ER artifacts match schema
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check ER artifacts
+        run: pnpm er:check

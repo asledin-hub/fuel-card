@@ -7,27 +7,43 @@ No credentials, hosts, or connection strings live here.
 
 | File | Use it for |
 | --- | --- |
-| `fuel-card-er.html` | Open in a browser: interactive, zoomable diagram with **Download SVG / PNG** and print. Needs internet once (Mermaid CDN). |
-| `fuel-card-er.svg` | Pre-rendered diagram (5356 × 1329, vector) — drop straight into a report or slide deck. |
-| `fuel-card-er.png` | Pre-rendered diagram (10712 × 2622 @2x) — use when the document editor cannot handle SVG. |
-| `fuel-card-er.mmd` | Mermaid source — paste into <https://mermaid.live>, GitHub/GitLab markdown, or VS Code Mermaid preview. |
-| `fuel-card-er.dbml` | Paste into <https://dbdiagram.io> or <https://dbdocs.io> for an editable/exportable diagram + docs site. |
-| `fuel-card-er.puml` | PlantUML source for <https://plantuml.com/plantuml> or the VS Code PlantUML extension. |
-| `schema.sql` | Plain PostgreSQL DDL (dev/test databases only). |
+| `fuel-card-er.html` | **Generated.** Open in a browser: interactive, zoomable diagram with **Download SVG / PNG** and print. Needs internet once (Mermaid CDN). |
+| `fuel-card-er.svg` | **Generated.** Vector diagram (current: 4846 × 1329) — drop straight into a report or slide deck. |
+| `fuel-card-er.png` | **Generated.** 2× raster (current: 9700 × 2666) — use when the document editor cannot handle SVG. |
+| `fuel-card-er.mmd` | **Generated.** Mermaid source — paste into <https://mermaid.live>, GitHub/GitLab markdown, or VS Code Mermaid preview. |
+| `fuel-card-er.dbml` | **Generated.** Paste into <https://dbdiagram.io> or <https://dbdocs.io> for an editable/exportable diagram + docs site. |
+| `fuel-card-er.puml` | **Generated.** PlantUML source for <https://plantuml.com/plantuml> or the VS Code PlantUML extension. |
+| `fuel-card-er.template.html` | Hand-edited HTML shell for the viewer (tokens `__STATS__` / `__MERMAID__`). Edit this, not the generated HTML. |
+| `schema.sql` | Plain PostgreSQL DDL (dev/test databases only), copied from the Drizzle migration. |
 | `phase2-er.md` (in `docs/`) | The Drizzle schema file itself, documented. |
 
-To regenerate after changing the schema:
+## Regenerating
+
+After changing `drizzle/schema.ts`:
 
 ```bash
-pnpm db:generate      # writes a new SQL migration in drizzle/migrations
+pnpm db:generate      # 1. write a new SQL migration into drizzle/migrations
+pnpm er:build         # 2. rebuild every ER artifact from the schema
 ```
 
-Then update `fuel-card-er.mmd` / `.dbml` / `.puml` and the embedded copy in
-`fuel-card-er.html` by hand (they are intentionally dependency-free so they can be
-opened anywhere without tooling).
+`pnpm er:build` introspects the live Drizzle schema (`getTableConfig`) and rewrites
+`.mmd`, `.dbml`, `.puml`, the generated `.html`, and — when Chrome/Edge is installed —
+the `.svg` and `.png` (headless Chrome; set `CHROME_PATH` to point at a specific binary).
 
-To refresh the pre-rendered `fuel-card-er.svg` / `fuel-card-er.png`, open
-`fuel-card-er.html` and use its **Download SVG** / **Download PNG** buttons.
+Useful flags and variants:
+
+```bash
+pnpm er:build --no-render   # text artifacts only, no browser needed
+pnpm er:check               # CI: exit 1 if the committed artifacts are stale
+```
+
+Requirements: Node ≥ 22.18 (native TypeScript import of `drizzle/schema.ts`).
+The text artifacts are fully deterministic — no timestamps — so `er:check` is safe
+to run on every pull request. Only **enable SVG/PNG rendering** needs a
+Chromium-family browser.
+
+Notes on hand-maintained metadata (table order, relationship labels, column
+annotations) live at the top of `scripts/er-build.mjs`.
 
 ---
 

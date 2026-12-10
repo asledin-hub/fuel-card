@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FuelCard — ER Diagram</title>
+<!--
+  TEMPLATE for docs/er/fuel-card-er.html.
+  `pnpm er:build` fills the stats line and the diagram below from drizzle/schema.ts.
+  Do not edit the generated HTML; edit this template instead.
+-->
+<style>
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #0f766e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Cairo", sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; }
+  button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  main { padding: 28px 24px 48px; overflow: auto; }
+  #canvas {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    margin: 0 auto;
+    width: fit-content;
+    min-width: min(100%, 320px);
+  }
+  #canvas svg { max-width: none; height: auto; }
+  #status { font-size: 13px; color: var(--muted); padding: 24px; }
+  #status.error { color: #b91c1c; }
+
+  /* Headless screenshot mode used by `pnpm er:build` (fuel-card-er.html?export=1) */
+  html[data-export] body { background: #ffffff; }
+  html[data-export] header { display: none; }
+  html[data-export] main { padding: 0; overflow: visible; }
+  html[data-export] #canvas {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  @media print {
+    header { display: none; }
+    body { background: #fff; }
+    main { padding: 0; }
+    #canvas { border: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FuelCard — Entity Relationship Diagram</h1>
+    <p>__STATS__</p>
+  </div>
+  <div class="actions">
+    <button id="dl-svg" type="button">Download SVG</button>
+    <button id="dl-png" type="button">Download PNG</button>
+    <button id="print" type="button">Print</button>
+  </div>
+</header>
+
+<main>
+  <div id="canvas">
+    <p id="status">Rendering diagram…</p>
+    <pre class="mermaid" id="source">
+__MERMAID__
+    </pre>
+  </div>
+</main>
+
+<script type="module">
+  const status = document.getElementById("status");
+  const canvas = document.getElementById("canvas");
+
+  if (new URLSearchParams(location.search).get("export") === "1") {
+    document.documentElement.dataset.export = "1";
+  }
+
+  let mermaid;
+  try {
+    mermaid = (await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+  } catch (err) {
+    status.className = "error";
+    status.textContent =
+      "Could not load Mermaid from the CDN. Open fuel-card-er.mmd in https://mermaid.live or paste fuel-card-er.dbml into https://dbdiagram.io instead.";
+    throw err;
+  }
+
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: "neutral",
+    er: { useMaxWidth: false, entityPadding: 16, minEntityWidth: 150 },
+    themeVariables: {
+      fontFamily: '"Segoe UI", ui-sans-serif, system-ui, sans-serif',
+      primaryColor: "#f0fdfa",
+      primaryBorderColor: "#0f766e",
+      primaryTextColor: "#0f172a",
+      lineColor: "#64748b",
+    },
+  });
+
+  await mermaid.run({ nodes: [document.getElementById("source")] });
+  status.remove();
+
+  const svg = canvas.querySelector("svg");
+  if (svg) {
+    const box = svg.getBBox();
+    svg.setAttribute("width", Math.ceil(box.width + 40));
+    svg.setAttribute("height", Math.ceil(box.height + 40));
+  }
+
+  function serialize() {
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+    clone.style.background = "#ffffff";
+    return new XMLSerializer().serializeToString(clone);
+  }
+
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  document.getElementById("dl-svg").addEventListener("click", () => {
+    download(new Blob([serialize()], { type: "image/svg+xml" }), "fuel-card-er.svg");
+  });
+
+  document.getElementById("dl-png").addEventListener("click", () => {
+    const src = serialize();
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const c = document.createElement("canvas");
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      c.toBlob((blob) => download(blob, "fuel-card-er.png"), "image/png");
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+  });
+
+  document.getElementById("print").addEventListener("click", () => window.print());
+</script>
+</body>
+</html>
