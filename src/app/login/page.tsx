@@ -1,16 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Fuel, ShieldCheck, BarChart3, CreditCard, ArrowRight } from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { useStore } from "@/components/providers/MockStoreProvider";
 import { useSettings } from "@/components/providers/SettingsProvider";
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageInner />
+    </Suspense>
+  );
+}
+
+function LoginPageInner() {
   const { session, hydrated } = useStore();
   const { t } = useSettings();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const oauthError = searchParams.get("error");
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
@@ -46,6 +56,11 @@ export default function LoginPage() {
           <p className="mt-5 max-w-lg text-base leading-7 text-slate-600 dark:text-slate-300">
             {t("heroDesc")}
           </p>
+          {oauthError ? (
+            <div className="mt-5 max-w-lg rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+              {t(oauthError)}
+            </div>
+          ) : null}
 
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {features.map(({ icon: Icon, title, text }) => (
