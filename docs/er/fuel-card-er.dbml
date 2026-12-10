@@ -1,0 +1,165 @@
+// FuelCard — DBML schema (paste into https://dbdiagram.io or https://dbdocs.io)
+// Source of truth: drizzle/schema.ts + drizzle/migrations/0000_greedy_wind_dancer.sql
+
+Enum Role {
+  USER
+  ADMIN
+}
+
+Enum UserStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+}
+
+Enum Provider {
+  CREDENTIALS
+  GOOGLE
+}
+
+Enum CardStatus {
+  ACTIVE
+  INACTIVE
+}
+
+Table User {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name text [not null]
+  email varchar(320) [not null, unique]
+  passwordHash text [note: 'NULL for Google accounts']
+  role Role [not null, default: 'USER']
+  status UserStatus [not null, default: 'PENDING']
+  provider Provider [not null, default: 'CREDENTIALS']
+  imageUrl text
+  createdAt timestamptz [not null, default: `now()`]
+  updatedAt timestamptz [not null, default: `now()`]
+
+  Note: 'Application account. Admin approves PENDING users before they can sign in.'
+}
+
+Table Account {
+  id uuid [pk, default: `gen_random_uuid()`]
+  userId uuid [not null]
+  type text [not null]
+  provider text [not null]
+  providerAccountId text [not null]
+  refresh_token text
+  access_token text
+  expires_at integer [note: 'epoch seconds']
+  token text
+  refresh_token_expires_at integer [note: 'epoch seconds']
+
+  Note: 'OAuth provider account (Google). Mirrors the NextAuth Account model.'
+}
+
+Table Session {
+  id uuid [pk, default: `gen_random_uuid()`]
+  sessionToken varchar(256) [not null, unique]
+  userId uuid [not null]
+  expires timestamptz [not null]
+}
+
+Table VerificationToken {
+  identifier text [not null, unique]
+  token text [not null, unique]
+  expires timestamptz [not null]
+  type text
+  userId uuid [note: 'NULL for anonymous verification flows']
+
+  Note: 'No surrogate PK — identifier and token are both unique. Mirrors NextAuth.'
+}
+
+Table PasswordResetToken {
+  identifier text [not null, unique]
+  token text [not null, unique]
+  expires timestamptz [not null]
+  userId uuid [not null]
+
+  Note: 'No surrogate PK — identifier and token are both unique.'
+}
+
+Table FuelCard {
+  id uuid [pk, default: `gen_random_uuid()`]
+  cardNumber varchar(32) [not null, unique]
+  supplierCompany varchar(160) [not null]
+  balance numeric(12,2) [not null, default: 0]
+  colorCode varchar(8) [note: 'UI accent color, e.g. #0d9488']
+  status CardStatus [not null, default: 'ACTIVE']
+  createdAt timestamptz [not null, default: `now()`]
+}
+
+Table Driver {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(160) [not null]
+  phone varchar(160)
+}
+
+Table Vehicle {
+  id uuid [pk, default: `gen_random_uuid()`]
+  carName varchar(160) [not null]
+  plateNumber varchar(16) [not null, unique]
+}
+
+Table CardAssignment {
+  id uuid [pk, default: `gen_random_uuid()`]
+  cardId uuid [not null]
+  driverId uuid [not null]
+  vehicleId uuid [not null]
+  assignedAt timestamptz [not null, default: `now()`]
+  assignedByUserId uuid [not null]
+
+  indexes {
+    cardId [name: 'CardAssignment_cardId_idx']
+    driverId [name: 'CardAssignment_driverId_idx']
+    vehicleId [name: 'CardAssignment_vehicleId_idx']
+  }
+}
+
+Table Transaction {
+  id uuid [pk, default: `gen_random_uuid()`]
+  orderId varchar(40) [not null, unique]
+  orderDateTime timestamptz [not null]
+  cardId uuid [not null]
+  supplierName varchar(160) [not null]
+  liters numeric(12,2) [not null]
+  unitPrice numeric(12,4) [not null]
+  totalPrice numeric(12,2) [not null]
+  driverId uuid [not null]
+  vehicleId uuid [not null]
+  driverName varchar(160) [not null, note: 'snapshot at purchase time']
+  carName varchar(160) [not null, note: 'snapshot at purchase time']
+  plateNumber varchar(16) [not null, note: 'snapshot at purchase time']
+  createdByUserId uuid [not null]
+  createdAt timestamptz [not null, default: `now()`]
+
+  indexes {
+    orderDateTime [name: 'Transaction_orderDateTime_idx']
+    cardId [name: 'Transaction_cardId_idx']
+    driverId [name: 'Transaction_driverId_idx']
+    plateNumber [name: 'Transaction_plateNumber_idx']
+  }
+}
+
+Table FuelPrice {
+  id uuid [pk, default: `gen_random_uuid()`]
+  unitPrice numeric(12,4) [not null]
+  effectiveFrom timestamptz [not null]
+  updatedByUserId uuid [not null]
+}
+
+Ref: Account.userId > User.id [delete: cascade]
+Ref: Session.userId > User.id [delete: cascade]
+Ref: VerificationToken.userId > User.id [delete: cascade]
+Ref: PasswordResetToken.userId > User.id [delete: cascade]
+
+Ref: CardAssignment.cardId > FuelCard.id [delete: cascade]
+Ref: CardAssignment.driverId > Driver.id [delete: cascade]
+Ref: CardAssignment.vehicleId > Vehicle.id [delete: cascade]
+Ref: CardAssignment.assignedByUserId > User.id [delete: cascade]
+
+Ref: Transaction.cardId > FuelCard.id [delete: restrict]
+Ref: Transaction.driverId > Driver.id [delete: restrict]
+Ref: Transaction.vehicleId > Vehicle.id [delete: restrict]
+Ref: Transaction.createdByUserId > User.id [delete: cascade]
+
+Ref: FuelPrice.updatedByUserId > User.id [delete: cascade]

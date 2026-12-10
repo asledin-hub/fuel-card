@@ -1,0 +1,157 @@
+@startuml fuel-card-er
+' FuelCard — ER diagram (PlantUML)
+' Render: https://www.plantuml.com/plantuml  |  VS Code PlantUML extension
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+
+title FuelCard — Entity Relationship Diagram
+
+package "Identity & Access (NextAuth-compatible)" {
+  enum Role {
+    USER
+    ADMIN
+  }
+
+  enum UserStatus {
+    PENDING
+    ACTIVE
+    DISABLED
+  }
+
+  enum Provider {
+    CREDENTIALS
+    GOOGLE
+  }
+
+  class User <<table>> {
+    + id : uuid <<PK>>
+    name : text
+    email : varchar(320) <<UK>>
+    passwordHash : text
+    role : Role
+    status : UserStatus
+    provider : Provider
+    imageUrl : text
+    createdAt : timestamptz
+    updatedAt : timestamptz
+  }
+
+  class Account <<table>> {
+    + id : uuid <<PK>>
+    userId : uuid <<FK>>
+    type : text
+    provider : text
+    providerAccountId : text
+    refresh_token : text
+    access_token : text
+    expires_at : integer
+    token : text
+    refresh_token_expires_at : integer
+  }
+
+  class Session <<table>> {
+    + id : uuid <<PK>>
+    sessionToken : varchar(256) <<UK>>
+    userId : uuid <<FK>>
+    expires : timestamptz
+  }
+
+  class VerificationToken <<table>> {
+    identifier : text <<UK>>
+    token : text <<UK>>
+    expires : timestamptz
+    type : text
+    userId : uuid <<FK, nullable>>
+  }
+
+  class PasswordResetToken <<table>> {
+    identifier : text <<UK>>
+    token : text <<UK>>
+    expires : timestamptz
+    userId : uuid <<FK>>
+  }
+}
+
+package "Fuel operations" {
+  enum CardStatus {
+    ACTIVE
+    INACTIVE
+  }
+
+  class FuelCard <<table>> {
+    + id : uuid <<PK>>
+    cardNumber : varchar(32) <<UK>>
+    supplierCompany : varchar(160)
+    balance : numeric(12,2)
+    colorCode : varchar(8)
+    status : CardStatus
+    createdAt : timestamptz
+  }
+
+  class Driver <<table>> {
+    + id : uuid <<PK>>
+    name : varchar(160)
+    phone : varchar(160)
+  }
+
+  class Vehicle <<table>> {
+    + id : uuid <<PK>>
+    carName : varchar(160)
+    plateNumber : varchar(16) <<UK>>
+  }
+
+  class CardAssignment <<table>> {
+    + id : uuid <<PK>>
+    cardId : uuid <<FK>>
+    driverId : uuid <<FK>>
+    vehicleId : uuid <<FK>>
+    assignedAt : timestamptz
+    assignedByUserId : uuid <<FK>>
+  }
+
+  class Transaction <<table>> {
+    + id : uuid <<PK>>
+    orderId : varchar(40) <<UK>>
+    orderDateTime : timestamptz
+    cardId : uuid <<FK>>
+    supplierName : varchar(160)
+    liters : numeric(12,2)
+    unitPrice : numeric(12,4)
+    totalPrice : numeric(12,2)
+    driverId : uuid <<FK>>
+    vehicleId : uuid <<FK>>
+    driverName : varchar(160)
+    carName : varchar(160)
+    plateNumber : varchar(16)
+    createdByUserId : uuid <<FK>>
+    createdAt : timestamptz
+  }
+
+  class FuelPrice <<table>> {
+    + id : uuid <<PK>>
+    unitPrice : numeric(12,4)
+    effectiveFrom : timestamptz
+    updatedByUserId : uuid <<FK>>
+  }
+}
+
+User "1" --> "0..*" Account : owns
+User "1" --> "0..*" Session : owns
+User "1" --> "0..*" VerificationToken : verifies
+User "1" --> "0..*" PasswordResetToken : resets
+User "1" --> "0..*" CardAssignment : assigns
+User "1" --> "0..*" Transaction : creates
+User "1" --> "0..*" FuelPrice : updates
+
+FuelCard "1" --> "0..*" CardAssignment : assigned in
+Driver   "1" --> "0..*" CardAssignment : receives
+Vehicle  "1" --> "0..*" CardAssignment : paired in
+
+FuelCard "1" --> "0..*" Transaction : charged in
+Driver   "1" --> "0..*" Transaction : drives
+Vehicle  "1" --> "0..*" Transaction : fueled in
+
+@enduml

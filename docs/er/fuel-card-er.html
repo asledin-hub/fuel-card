@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FuelCard — ER Diagram</title>
+<!--
+  Self-contained ER diagram viewer.
+  Diagram source is embedded below and mirrors docs/er/fuel-card-er.mmd.
+  Needs internet access the first time to load Mermaid from the CDN.
+  Open directly in a browser, or use the "Download SVG / PNG" buttons.
+-->
+<style>
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #0f766e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Cairo", sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; }
+  button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  main { padding: 28px 24px 48px; overflow: auto; }
+  #canvas {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    margin: 0 auto;
+    width: fit-content;
+    min-width: min(100%, 320px);
+  }
+  #canvas svg { max-width: none; height: auto; }
+  #status { font-size: 13px; color: var(--muted); padding: 24px; }
+  #status.error { color: #b91c1c; }
+  @media print {
+    header { display: none; }
+    body { background: #fff; }
+    main { padding: 0; }
+    #canvas { border: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FuelCard — Entity Relationship Diagram</h1>
+    <p>11 tables · 4 enums · PostgreSQL (Drizzle) · source: drizzle/schema.ts</p>
+  </div>
+  <div class="actions">
+    <button id="dl-svg" type="button">Download SVG</button>
+    <button id="dl-png" type="button">Download PNG</button>
+    <button id="print" type="button">Print</button>
+  </div>
+</header>
+
+<main>
+  <div id="canvas">
+    <p id="status">Rendering diagram…</p>
+    <pre class="mermaid" id="source">
+erDiagram
+    USER {
+        uuid id PK "gen_random_uuid()"
+        text name "NOT NULL"
+        varchar email UK "NOT NULL, varchar(320)"
+        text passwordHash "NULL for Google accounts"
+        Role role "NOT NULL, default USER"
+        UserStatus status "NOT NULL, default PENDING"
+        Provider provider "NOT NULL, default CREDENTIALS"
+        text imageUrl
+        timestamptz createdAt "NOT NULL, default now()"
+        timestamptz updatedAt "NOT NULL, default now()"
+    }
+    ACCOUNT {
+        uuid id PK
+        uuid userId FK "-> User.id, ON DELETE CASCADE"
+        text type "NOT NULL"
+        text provider "NOT NULL"
+        text providerAccountId "NOT NULL"
+        text refresh_token
+        text access_token
+        integer expires_at "epoch seconds"
+        text token
+        integer refresh_token_expires_at "epoch seconds"
+    }
+    SESSION {
+        uuid id PK
+        varchar sessionToken UK "NOT NULL, varchar(256)"
+        uuid userId FK "-> User.id, ON DELETE CASCADE"
+        timestamptz expires "NOT NULL"
+    }
+    VERIFICATION_TOKEN {
+        text identifier UK "NOT NULL"
+        text token UK "NOT NULL"
+        timestamptz expires "NOT NULL"
+        text type
+        uuid userId FK "NULL, -> User.id, ON DELETE CASCADE"
+    }
+    PASSWORD_RESET_TOKEN {
+        text identifier UK "NOT NULL"
+        text token UK "NOT NULL"
+        timestamptz expires "NOT NULL"
+        uuid userId FK "-> User.id, ON DELETE CASCADE"
+    }
+    FUEL_CARD {
+        uuid id PK
+        varchar cardNumber UK "NOT NULL, varchar(32)"
+        varchar supplierCompany "NOT NULL, varchar(160)"
+        numeric balance "NOT NULL, numeric(12,2), default 0"
+        varchar colorCode "varchar(8)"
+        CardStatus status "NOT NULL, default ACTIVE"
+        timestamptz createdAt "NOT NULL, default now()"
+    }
+    DRIVER {
+        uuid id PK
+        varchar name "NOT NULL, varchar(160)"
+        varchar phone "varchar(160)"
+    }
+    VEHICLE {
+        uuid id PK
+        varchar carName "NOT NULL, varchar(160)"
+        varchar plateNumber UK "NOT NULL, varchar(16)"
+    }
+    CARD_ASSIGNMENT {
+        uuid id PK
+        uuid cardId FK "-> FuelCard.id, ON DELETE CASCADE"
+        uuid driverId FK "-> Driver.id, ON DELETE CASCADE"
+        uuid vehicleId FK "-> Vehicle.id, ON DELETE CASCADE"
+        timestamptz assignedAt "NOT NULL, default now()"
+        uuid assignedByUserId FK "-> User.id, ON DELETE CASCADE"
+    }
+    TRANSACTION {
+        uuid id PK
+        varchar orderId UK "NOT NULL, varchar(40)"
+        timestamptz orderDateTime "NOT NULL"
+        uuid cardId FK "-> FuelCard.id, ON DELETE RESTRICT"
+        varchar supplierName "NOT NULL, varchar(160) snapshot"
+        numeric liters "NOT NULL, numeric(12,2)"
+        numeric unitPrice "NOT NULL, numeric(12,4)"
+        numeric totalPrice "NOT NULL, numeric(12,2)"
+        uuid driverId FK "-> Driver.id, ON DELETE RESTRICT"
+        uuid vehicleId FK "-> Vehicle.id, ON DELETE RESTRICT"
+        varchar driverName "NOT NULL, varchar(160) snapshot"
+        varchar carName "NOT NULL, varchar(160) snapshot"
+        varchar plateNumber "NOT NULL, varchar(16) snapshot"
+        uuid createdByUserId FK "-> User.id, ON DELETE CASCADE"
+        timestamptz createdAt "NOT NULL, default now()"
+    }
+    FUEL_PRICE {
+        uuid id PK
+        numeric unitPrice "NOT NULL, numeric(12,4)"
+        timestamptz effectiveFrom "NOT NULL"
+        uuid updatedByUserId FK "-> User.id, ON DELETE CASCADE"
+    }
+    USER ||--o{ ACCOUNT : "signs in with"
+    USER ||--o{ SESSION : "owns"
+    USER ||--o{ VERIFICATION_TOKEN : "verifies"
+    USER ||--o{ PASSWORD_RESET_TOKEN : "resets"
+    USER ||--o{ CARD_ASSIGNMENT : "assigns"
+    USER ||--o{ TRANSACTION : "creates"
+    USER ||--o{ FUEL_PRICE : "updates"
+    FUEL_CARD ||--o{ CARD_ASSIGNMENT : "is assigned"
+    DRIVER ||--o{ CARD_ASSIGNMENT : "receives"
+    VEHICLE ||--o{ CARD_ASSIGNMENT : "is paired with"
+    FUEL_CARD ||--o{ TRANSACTION : "is charged"
+    DRIVER ||--o{ TRANSACTION : "drives"
+    VEHICLE ||--o{ TRANSACTION : "is fueled"
+    </pre>
+  </div>
+</main>
+
+<script type="module">
+  const status = document.getElementById("status");
+  const canvas = document.getElementById("canvas");
+
+  let mermaid;
+  try {
+    mermaid = (await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+  } catch (err) {
+    status.className = "error";
+    status.textContent =
+      "Could not load Mermaid from the CDN. Open fuel-card-er.mmd in https://mermaid.live or paste fuel-card-er.dbml into https://dbdiagram.io instead.";
+    throw err;
+  }
+
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: "neutral",
+    er: { useMaxWidth: false, entityPadding: 16, minEntityWidth: 150 },
+    themeVariables: {
+      fontFamily: '"Segoe UI", ui-sans-serif, system-ui, sans-serif',
+      primaryColor: "#f0fdfa",
+      primaryBorderColor: "#0f766e",
+      primaryTextColor: "#0f172a",
+      lineColor: "#64748b",
+    },
+  });
+
+  await mermaid.run({ nodes: [document.getElementById("source")] });
+  status.remove();
+
+  const svg = canvas.querySelector("svg");
+  if (svg) {
+    const box = svg.getBBox();
+    svg.setAttribute("width", Math.ceil(box.width + 40));
+    svg.setAttribute("height", Math.ceil(box.height + 40));
+  }
+
+  function serialize() {
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+    clone.style.background = "#ffffff";
+    return new XMLSerializer().serializeToString(clone);
+  }
+
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  document.getElementById("dl-svg").addEventListener("click", () => {
+    download(new Blob([serialize()], { type: "image/svg+xml" }), "fuel-card-er.svg");
+  });
+
+  document.getElementById("dl-png").addEventListener("click", () => {
+    const src = serialize();
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const c = document.createElement("canvas");
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      c.toBlob((blob) => download(blob, "fuel-card-er.png"), "image/png");
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+  });
+
+  document.getElementById("print").addEventListener("click", () => window.print());
+</script>
+</body>
+</html>

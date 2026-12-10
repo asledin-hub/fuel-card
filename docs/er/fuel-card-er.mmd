@@ -1,0 +1,124 @@
+%% FuelCard — Entity Relationship Diagram (Mermaid)
+%% Source of truth: drizzle/schema.ts + drizzle/migrations/0000_greedy_wind_dancer.sql
+%% Render: https://mermaid.live  |  VS Code "Markdown Preview Mermaid Support"  |  file://docs/er/fuel-card-er.html
+
+erDiagram
+    USER {
+        uuid id PK "gen_random_uuid()"
+        text name "NOT NULL"
+        varchar email UK "NOT NULL, varchar(320)"
+        text passwordHash "NULL for Google accounts"
+        Role role "NOT NULL, default USER"
+        UserStatus status "NOT NULL, default PENDING"
+        Provider provider "NOT NULL, default CREDENTIALS"
+        text imageUrl
+        timestamptz createdAt "NOT NULL, default now()"
+        timestamptz updatedAt "NOT NULL, default now()"
+    }
+
+    ACCOUNT {
+        uuid id PK
+        uuid userId FK "-> User.id, ON DELETE CASCADE"
+        text type "NOT NULL"
+        text provider "NOT NULL"
+        text providerAccountId "NOT NULL"
+        text refresh_token
+        text access_token
+        integer expires_at "epoch seconds"
+        text token
+        integer refresh_token_expires_at "epoch seconds"
+    }
+
+    SESSION {
+        uuid id PK
+        varchar sessionToken UK "NOT NULL, varchar(256)"
+        uuid userId FK "-> User.id, ON DELETE CASCADE"
+        timestamptz expires "NOT NULL"
+    }
+
+    VERIFICATION_TOKEN {
+        text identifier UK "NOT NULL"
+        text token UK "NOT NULL"
+        timestamptz expires "NOT NULL"
+        text type
+        uuid userId FK "NULL, -> User.id, ON DELETE CASCADE"
+    }
+
+    PASSWORD_RESET_TOKEN {
+        text identifier UK "NOT NULL"
+        text token UK "NOT NULL"
+        timestamptz expires "NOT NULL"
+        uuid userId FK "-> User.id, ON DELETE CASCADE"
+    }
+
+    FUEL_CARD {
+        uuid id PK
+        varchar cardNumber UK "NOT NULL, varchar(32)"
+        varchar supplierCompany "NOT NULL, varchar(160)"
+        numeric balance "NOT NULL, numeric(12,2), default 0"
+        varchar colorCode "varchar(8)"
+        CardStatus status "NOT NULL, default ACTIVE"
+        timestamptz createdAt "NOT NULL, default now()"
+    }
+
+    DRIVER {
+        uuid id PK
+        varchar name "NOT NULL, varchar(160)"
+        varchar phone "varchar(160)"
+    }
+
+    VEHICLE {
+        uuid id PK
+        varchar carName "NOT NULL, varchar(160)"
+        varchar plateNumber UK "NOT NULL, varchar(16)"
+    }
+
+    CARD_ASSIGNMENT {
+        uuid id PK
+        uuid cardId FK "-> FuelCard.id, ON DELETE CASCADE"
+        uuid driverId FK "-> Driver.id, ON DELETE CASCADE"
+        uuid vehicleId FK "-> Vehicle.id, ON DELETE CASCADE"
+        timestamptz assignedAt "NOT NULL, default now()"
+        uuid assignedByUserId FK "-> User.id, ON DELETE CASCADE"
+    }
+
+    TRANSACTION {
+        uuid id PK
+        varchar orderId UK "NOT NULL, varchar(40)"
+        timestamptz orderDateTime "NOT NULL"
+        uuid cardId FK "-> FuelCard.id, ON DELETE RESTRICT"
+        varchar supplierName "NOT NULL, varchar(160) snapshot"
+        numeric liters "NOT NULL, numeric(12,2)"
+        numeric unitPrice "NOT NULL, numeric(12,4)"
+        numeric totalPrice "NOT NULL, numeric(12,2)"
+        uuid driverId FK "-> Driver.id, ON DELETE RESTRICT"
+        uuid vehicleId FK "-> Vehicle.id, ON DELETE RESTRICT"
+        varchar driverName "NOT NULL, varchar(160) snapshot"
+        varchar carName "NOT NULL, varchar(160) snapshot"
+        varchar plateNumber "NOT NULL, varchar(16) snapshot"
+        uuid createdByUserId FK "-> User.id, ON DELETE CASCADE"
+        timestamptz createdAt "NOT NULL, default now()"
+    }
+
+    FUEL_PRICE {
+        uuid id PK
+        numeric unitPrice "NOT NULL, numeric(12,4)"
+        timestamptz effectiveFrom "NOT NULL"
+        uuid updatedByUserId FK "-> User.id, ON DELETE CASCADE"
+    }
+
+    USER ||--o{ ACCOUNT : "signs in with"
+    USER ||--o{ SESSION : "owns"
+    USER ||--o{ VERIFICATION_TOKEN : "verifies"
+    USER ||--o{ PASSWORD_RESET_TOKEN : "resets"
+    USER ||--o{ CARD_ASSIGNMENT : "assigns"
+    USER ||--o{ TRANSACTION : "creates"
+    USER ||--o{ FUEL_PRICE : "updates"
+
+    FUEL_CARD ||--o{ CARD_ASSIGNMENT : "is assigned"
+    DRIVER ||--o{ CARD_ASSIGNMENT : "receives"
+    VEHICLE ||--o{ CARD_ASSIGNMENT : "is paired with"
+
+    FUEL_CARD ||--o{ TRANSACTION : "is charged"
+    DRIVER ||--o{ TRANSACTION : "drives"
+    VEHICLE ||--o{ TRANSACTION : "is fueled"
