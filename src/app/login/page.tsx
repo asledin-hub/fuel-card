@@ -16,12 +16,14 @@ export default function LoginPage() {
 }
 
 function LoginPageInner() {
-  const { session, hydrated } = useStore();
+  const { session, hydrated, loginDemo } = useStore();
   const { t } = useSettings();
   const router = useRouter();
   const searchParams = useSearchParams();
   const oauthError = searchParams.get("error");
   const [open, setOpen] = useState(true);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   useEffect(() => {
     if (hydrated && session) router.replace("/dashboard");
@@ -103,6 +105,32 @@ function LoginPageInner() {
               </p>
               <button onClick={() => setOpen(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300">
                 {t("continueSignIn")}
+                <ArrowRight size={15} className="rtl:rotate-180" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 dark:border-amber-900/60 dark:bg-amber-950/20">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Explore the demo</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                See the dashboard with sample data. The demo workspace is read-only and can be reset.
+              </p>
+              {demoError ? <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{t(demoError)}</p> : null}
+              <button
+                onClick={async () => {
+                  setDemoError(null);
+                  setDemoLoading(true);
+                  const res = await loginDemo();
+                  setDemoLoading(false);
+                  if (!res.ok) {
+                    setDemoError(res.error);
+                    return;
+                  }
+                  router.replace("/dashboard");
+                }}
+                disabled={demoLoading}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-slate-800"
+              >
+                {demoLoading ? "Opening..." : "Explore demo"}
                 <ArrowRight size={15} className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>

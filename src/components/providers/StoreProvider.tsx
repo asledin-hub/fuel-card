@@ -6,7 +6,7 @@ import type { AuthSession, User } from "@/types/auth";
 import type { FuelCard, FuelPrice } from "@/types/card";
 import type { Driver, Vehicle } from "@/types/fleet";
 import type { Transaction } from "@/types/transaction";
-import { getBootstrapAction, loginAction, logoutAction, registerAction, forgotPasswordAction } from "@/server/actions/auth";
+import { demoLoginAction, getBootstrapAction, loginAction, logoutAction, registerAction, forgotPasswordAction } from "@/server/actions/auth";
 import { addCardAction, adjustCardBalanceAction, deleteCardAction } from "@/server/actions/cards";
 import { addDriverAction, addVehicleAction, deleteDriverAction, deleteVehicleAction } from "@/server/actions/fleet";
 import { assignCardAction, deleteAssignmentAction } from "@/server/actions/assignments";
@@ -37,12 +37,21 @@ const emptyWorkspace: Workspace = {
   users: [],
 };
 
+export type OrgInfo = {
+  name: string;
+  isDemo: boolean;
+  subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
+  trialEndsAt: string | null;
+};
+
 interface StoreContextValue {
   hydrated: boolean;
   session: AuthSession | null;
+  org: OrgInfo | null;
   users: User[];
   login: (email: string, password: string) => Promise<AuthResult>;
   loginWithGoogle: (email?: string) => Promise<AuthResult>;
+  loginDemo: () => Promise<AuthResult>;
   register: (input: { name: string; email: string; password: string }) => Promise<AuthResult>;
   forgotPassword: (email: string) => Promise<AuthResult>;
   logout: () => Promise<void>;
@@ -87,11 +96,13 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [org, setOrg] = useState<OrgInfo | null>(null);
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
 
   const applyBootstrap = useCallback((data: Awaited<ReturnType<typeof getBootstrapAction>>) => {
     setSession(data.session as AuthSession | null);
     setWorkspace((data.workspace as Workspace | null) ?? emptyWorkspace);
+    setOrg((data.org as OrgInfo | null) ?? null);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -137,6 +148,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: true as const };
   }, []);
 
+  const loginDemo = useCallback(async () => {
+    const res = await demoLoginAction();
+    if (res.ok) await refresh();
+    return res;
+  }, [refresh]);
+
   const register = useCallback(async (input: { name: string; email: string; password: string }) => {
     const res = await registerAction(input);
     if (res.ok) await refresh();
@@ -150,6 +167,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await logoutAction();
     setSession(null);
+    setOrg(null);
     setWorkspace(emptyWorkspace);
   }, []);
 
@@ -163,9 +181,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       hydrated,
       session,
+      org,
       users: workspace.users,
       login,
       loginWithGoogle,
+      loginDemo,
       register,
       forgotPassword,
       logout,
@@ -203,7 +223,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteVehicle: (id) => run(() => deleteVehicleAction(id)),
       refresh,
     }),
-    [hydrated, session, workspace, login, loginWithGoogle, register, forgotPassword, logout, updateProfile, run, refresh],
+    [hydrated, session, org, workspace, login, loginWithGoogle, loginDemo, register, forgotPassword, logout, updateProfile, run, refresh],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

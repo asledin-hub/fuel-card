@@ -8,6 +8,7 @@ import { clearSession, createSession, getSessionUser } from "../auth/session";
 import type { ActionResult } from "../auth/guards";
 import { loadWorkspace } from "../queries";
 import { toPublicUser } from "../mappers";
+import { getOrg } from "../auth/org";
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -133,14 +134,46 @@ export async function forgotPasswordAction(input: { email: string }): Promise<Ac
   return { ok: false, error: "err_reset_not_configured" };
 }
 
+export async function demoLoginAction(): Promise<ActionResult> {
+  const [demoOrg] = await db
+    .select({ id: organization.id })
+    .from(organization)
+    .where(eq(organization.isDemo, true))
+    .limit(1);
+
+  if (!demoOrg) return { ok: false, error: "err_demo_not_available" };
+
+  const [demoUser] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.organizationId, demoOrg.id), eq(user.role, "ADMIN"), eq(user.status, "ACTIVE")))
+    .limit(1);
+
+  if (!demoUser) return { ok: false, error: "err_demo_not_available" };
+
+  await createSession(demoUser.id);
+  return { ok: true };
+}
+
 export async function getBootstrapAction() {
   const sessionUser = await getSessionUser();
   if (!sessionUser) {
-    return { session: null, workspace: null };
+    return { session: null, workspace: null, org: null };
   }
-  const workspace = await loadWorkspace(sessionUser);
+  const [workspace, org] = await Promise.all([
+    loadWorkspace(sessionUser),
+    getOrg(sessionUser.organizationId),
+  ]);
   return {
     session: { user: toPublicUser(sessionUser) },
     workspace,
+    org: org
+      ? {
+          name: org.name,
+          isDemo: org.isDemo,
+          subscriptionStatus: org.subscriptionStatus,
+          trialEndsAt: org.trialEndsAt?.toISOString() ?? null,
+        }
+      : null,
   };
 }

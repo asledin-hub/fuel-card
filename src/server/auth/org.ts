@@ -7,6 +7,7 @@ import type { ActionError } from "./guards";
 
 export type OrgAccess = {
   id: string;
+  name: string;
   isDemo: boolean;
   subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
   trialEndsAt: Date | null;
@@ -17,6 +18,7 @@ export async function getOrg(orgId: string): Promise<OrgAccess | null> {
   const rows = await db
     .select({
       id: organization.id,
+      name: organization.name,
       isDemo: organization.isDemo,
       subscriptionStatus: organization.subscriptionStatus,
       trialEndsAt: organization.trialEndsAt,

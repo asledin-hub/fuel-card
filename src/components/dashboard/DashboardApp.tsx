@@ -18,7 +18,7 @@ import { AssignedCardsTableModal } from "./AssignedCardsTableModal";
 import { canManageCards } from "@/lib/permissions";
 
 export function DashboardApp() {
-  const { session, hydrated } = useStore();
+  const { session, hydrated, org } = useStore();
   const { t } = useSettings();
   const router = useRouter();
   const [buyOpen, setBuyOpen] = useState(false);
@@ -62,6 +62,19 @@ export function DashboardApp() {
       </div>
 
       <main className="mx-auto flex max-w-[1600px] flex-col gap-6 px-4 py-6 lg:px-6">
+        {org?.isDemo ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 print:hidden">
+            Demo workspace — read-only. Changes are blocked.
+          </div>
+        ) : org?.subscriptionStatus === "TRIALING" && org.trialEndsAt ? (
+          <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200 print:hidden">
+            Free trial ends {new Date(org.trialEndsAt).toLocaleDateString()}. After the trial, the workspace becomes read-only until activated.
+          </div>
+        ) : org && org.subscriptionStatus !== "ACTIVE" ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200 print:hidden">
+            Workspace is read-only ({org.subscriptionStatus.toLowerCase()}). Contact support to reactivate.
+          </div>
+        ) : null}
         <div className="print:hidden">
           <div className="mb-1 flex items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
