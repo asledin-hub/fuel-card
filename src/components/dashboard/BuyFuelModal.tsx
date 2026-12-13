@@ -33,7 +33,7 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
   const [fuelType, setFuelType] = useState<string>(defaultFuelType);
   const [cardId, setCardId] = useState("");
   const [liters, setLiters] = useState("");
-  const [unitPrice, setUnitPrice] = useState(String(latestByType.get(defaultFuelType)?.unitPrice ?? fuelPrices[0]?.unitPrice ?? 1.25));
+  const [unitPrice, setUnitPrice] = useState(String(latestByType.get(defaultFuelType)?.unitPrice ?? fuelPrices[0]?.unitPrice ?? 0));
   const [driverId, setDriverId] = useState("");
   const [vehicleId, setVehicleId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +49,7 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
   const onFuelTypeChange = (next: string) => {
     setFuelType(next);
     const found = latestByType.get(next);
-    if (found) setUnitPrice(String(found.unitPrice));
+    setUnitPrice(String(found?.unitPrice ?? 0));
   };
 
   const submit = async (e: React.FormEvent) => {

@@ -30,14 +30,14 @@ function FuelPriceForm({ onClose }: { onClose: () => void }) {
   }, [fuelPrices]);
 
   const current = latestByType.get(fuelType) ?? fuelPrices[0];
-  const [price, setPrice] = useState(String(current?.unitPrice ?? 1.25));
+  const [price, setPrice] = useState(String(current?.unitPrice ?? 0));
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const onChangeType = (next: string) => {
     setFuelType(next);
     const found = latestByType.get(next);
-    if (found) setPrice(String(found.unitPrice));
+    setPrice(String(found?.unitPrice ?? 0));
   };
 
   const submit = async (e: React.FormEvent) => {
