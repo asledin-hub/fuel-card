@@ -15,10 +15,11 @@ import { ManageUsersModal } from "./ManageUsersModal";
 import { FuelPriceModal } from "./FuelPriceModal";
 import { ProfileSettingsModal } from "./ProfileSettingsModal";
 import { AssignedCardsTableModal } from "./AssignedCardsTableModal";
+import { SetupModal } from "./SetupModal";
 import { canManageCards } from "@/lib/permissions";
 
 export function DashboardApp() {
-  const { session, hydrated, org } = useStore();
+  const { session, hydrated, org, cards, drivers, vehicles, fuelPrices } = useStore();
   const { t } = useSettings();
   const router = useRouter();
   const [buyOpen, setBuyOpen] = useState(false);
@@ -45,6 +46,7 @@ export function DashboardApp() {
   }
 
   const isAdmin = canManageCards(session.user.role);
+  const setupNeeded = isAdmin && !org?.isDemo && (cards.length === 0 || drivers.length === 0 || vehicles.length === 0 || fuelPrices.length === 0);
 
   return (
     <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 print:bg-white">
@@ -104,6 +106,7 @@ export function DashboardApp() {
       <ManageUsersModal open={manageUsersOpen} onClose={() => setManageUsersOpen(false)} />
       <FuelPriceModal open={fuelPriceOpen} onClose={() => setFuelPriceOpen(false)} />
       <ProfileSettingsModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <SetupModal open={setupNeeded} />
     </div>
   );
 }

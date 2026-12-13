@@ -77,13 +77,8 @@ function AuthModalContent({ onClose, initialView }: { onClose: () => void; initi
     if (regPassword !== regConfirm) return setError("err_password_mismatch");
     const res = await register({ name, email: regEmail, password: regPassword });
     if (!res.ok) return setError(res.error);
-    // New org signup signs in immediately; invited-user registration activates and signs in.
-    if (res.message === "msg_account_activated" || !res.message) {
-      onClose();
-      return;
-    }
     switchView("login");
-    setNotice(res.message);
+    setNotice(res.message || "msg_register_success");
   };
 
   const handleForgot = async (e: React.FormEvent) => {

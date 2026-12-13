@@ -73,7 +73,6 @@ export async function registerAction(input: {
       })
       .where(and(eq(user.id, found.id), eq(user.status, "PENDING")));
 
-    await createSession(found.id);
     return { ok: true, message: "msg_account_activated" };
   }
 
@@ -81,7 +80,7 @@ export async function registerAction(input: {
   const passwordHash = hashPassword(password);
   const orgName = `${name}'s Workspace`;
 
-  const createdOrg = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     const [org] = await tx
       .insert(organization)
       .values({
@@ -92,24 +91,18 @@ export async function registerAction(input: {
       })
       .returning({ id: organization.id });
 
-    const [createdUser] = await tx
-      .insert(user)
-      .values({
-        organizationId: org.id,
-        name,
-        email,
-        passwordHash,
-        role: "ADMIN",
-        status: "ACTIVE",
-        provider: "CREDENTIALS",
-      })
-      .returning({ id: user.id });
-
-    return { orgId: org.id, userId: createdUser.id };
+    await tx.insert(user).values({
+      organizationId: org.id,
+      name,
+      email,
+      passwordHash,
+      role: "ADMIN",
+      status: "ACTIVE",
+      provider: "CREDENTIALS",
+    });
   });
 
-  await createSession(createdOrg.userId);
-  return { ok: true };
+  return { ok: true, message: "msg_register_success" };
 }
 
 export async function logoutAction(): Promise<ActionResult> {

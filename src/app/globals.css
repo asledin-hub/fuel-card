@@ -29,6 +29,15 @@ body {
   box-sizing: border-box;
 }
 
+a {
+  color: #15803d;
+  cursor: pointer;
+}
+
+a:hover {
+  color: #166534;
+}
+
 @media print {
   body {
     background: white !important;

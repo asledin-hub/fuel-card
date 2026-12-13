@@ -10,6 +10,7 @@ export function Modal({
   subtitle,
   children,
   wide,
+  dismissible = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -17,18 +18,19 @@ export function Modal({
   subtitle?: string;
   children: React.ReactNode;
   wide?: boolean;
+  dismissible?: boolean;
 }) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || !dismissible) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, dismissible]);
 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]" onClick={dismissible ? onClose : undefined} />
       <div className={cn(
         "relative z-10 w-full rounded-2xl bg-white shadow-2xl border border-slate-200 max-h-[92vh] overflow-auto dark:bg-slate-900 dark:border-slate-700",
         wide ? "max-w-5xl" : "max-w-lg"
@@ -38,9 +40,11 @@ export function Modal({
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
             {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="Close">
-            <X size={18} />
-          </button>
+          {dismissible && (
+            <button onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="Close">
+              <X size={18} />
+            </button>
+          )}
         </div>
         <div className="px-6 py-5">{children}</div>
       </div>
