@@ -50,7 +50,6 @@ interface StoreContextValue {
   org: OrgInfo | null;
   users: User[];
   login: (email: string, password: string) => Promise<AuthResult>;
-  loginWithGoogle: (email?: string) => Promise<AuthResult>;
   loginDemo: () => Promise<AuthResult>;
   register: (input: { name: string; email: string; password: string }) => Promise<AuthResult>;
   forgotPassword: (email: string) => Promise<AuthResult>;
@@ -143,11 +142,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return res;
   }, [refresh]);
 
-  const loginWithGoogle = useCallback(async () => {
-    window.location.href = "/api/auth/google";
-    return { ok: true as const };
-  }, []);
-
   const loginDemo = useCallback(async () => {
     const res = await demoLoginAction();
     if (res.ok) await refresh();
@@ -184,7 +178,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       org,
       users: workspace.users,
       login,
-      loginWithGoogle,
       loginDemo,
       register,
       forgotPassword,
@@ -223,7 +216,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteVehicle: (id) => run(() => deleteVehicleAction(id)),
       refresh,
     }),
-    [hydrated, session, org, workspace, login, loginWithGoogle, loginDemo, register, forgotPassword, logout, updateProfile, run, refresh],
+    [hydrated, session, org, workspace, login, loginDemo, register, forgotPassword, logout, updateProfile, run, refresh],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
