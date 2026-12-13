@@ -11,6 +11,7 @@
 
 export interface FuelPrice {
   id: string;
+  fuelType: string;
   label: string;
   unitPrice: number; // per liter
   updatedAt: string;

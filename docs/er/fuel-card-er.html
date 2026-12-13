@@ -210,6 +210,7 @@ erDiagram
     FUEL_PRICE {
         uuid id PK "default gen_random_uuid()"
         uuid organizationId FK "NOT NULL"
+        varchar fuelType "varchar(64), NOT NULL, default Diesel"
         numeric unitPrice "numeric(12,4), NOT NULL"
         timestamptz effectiveFrom "NOT NULL"
         uuid updatedByUserId FK "NOT NULL"

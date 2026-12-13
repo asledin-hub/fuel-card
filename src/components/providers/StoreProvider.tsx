@@ -81,7 +81,7 @@ interface StoreContextValue {
   assignCard: (input: { cardId: string; driverId: string; vehicleId: string }) => Promise<AuthResult>;
   deleteAssignment: (id: string) => Promise<AuthResult>;
 
-  updateFuelPrice: (unitPrice: number) => Promise<AuthResult>;
+  updateFuelPrice: (input: { fuelType: string; unitPrice: number }) => Promise<AuthResult>;
 
   addDriver: (input: { name: string; phone?: string }) => Promise<AuthResult>;
   deleteDriver: (id: string) => Promise<AuthResult>;
@@ -208,7 +208,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       assignCard: (input) => run(() => assignCardAction(input)),
       deleteAssignment: (id) => run(() => deleteAssignmentAction(id)),
 
-      updateFuelPrice: (unitPrice) => run(() => updateFuelPriceAction(unitPrice)),
+      updateFuelPrice: (input) => run(() => updateFuelPriceAction(input)),
 
       addDriver: (input) => run(() => addDriverAction(input)),
       deleteDriver: (id) => run(() => deleteDriverAction(id)),

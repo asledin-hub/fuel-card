@@ -61,6 +61,7 @@ export async function loadWorkspace(sessionUser: SessionUser) {
     db
       .select({
         id: fuelPrice.id,
+        fuelType: fuelPrice.fuelType,
         unitPrice: fuelPrice.unitPrice,
         effectiveFrom: fuelPrice.effectiveFrom,
         updatedBy: user.name,
@@ -126,7 +127,8 @@ export async function loadWorkspace(sessionUser: SessionUser) {
     })),
     fuelPrices: prices.map((p) => ({
       id: p.id,
-      label: "Default Diesel Price",
+      fuelType: p.fuelType,
+      label: `${p.fuelType} price`,
       unitPrice: decimalToNumber(p.unitPrice),
       updatedAt: p.effectiveFrom.toISOString(),
       updatedBy: p.updatedBy,

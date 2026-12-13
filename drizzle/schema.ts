@@ -298,6 +298,7 @@ export const fuelPrice = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     organizationId: uuid("organizationId").notNull(),
+    fuelType: varchar("fuelType", { length: 64 }).notNull().default("Diesel"),
     unitPrice: decimal("unitPrice", { precision: 12, scale: 4 }).notNull(),
     effectiveFrom: timestamp("effectiveFrom", { mode: "date", withTimezone: true, precision: 6 }).notNull(),
     updatedByUserId: uuid("updatedByUserId").notNull(),

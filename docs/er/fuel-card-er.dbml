@@ -204,6 +204,7 @@ Note: 'One fuel purchase. Driver/vehicle/supplier values are snapshots taken at 
 Table FuelPrice {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   organizationId uuid [not null]
+  fuelType varchar(64) [not null, default: `Diesel`]
   unitPrice numeric(12,4) [not null]
   effectiveFrom timestamptz [not null]
   updatedByUserId uuid [not null]

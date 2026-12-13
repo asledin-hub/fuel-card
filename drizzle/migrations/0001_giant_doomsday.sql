@@ -1,0 +1,1 @@
+ALTER TABLE "FuelPrice" ADD COLUMN "fuelType" varchar(64) DEFAULT 'Diesel' NOT NULL;

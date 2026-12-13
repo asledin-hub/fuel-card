@@ -168,6 +168,7 @@ const translations: Record<Lang, Dict> = {
     deleteAssignment: "Delete assignment",
     fuelPrice: "Fuel Price",
     fuelPriceDesc: "Admin: adjust the default unit price used for new purchases.",
+    fuelType: "Fuel type",
     perLiter: "per liter",
     updated: "updated",
     manageUsers: "Users",
@@ -204,6 +205,8 @@ const translations: Record<Lang, Dict> = {
     err_card_required: "Please select a card.",
     err_liters_invalid: "Enter a valid liters amount.",
     err_unit_price_invalid: "Enter a valid unit price.",
+    err_fuel_type_required: "Select a fuel type.",
+    err_fuel_type_invalid: "Invalid fuel type.",
     err_assign_fields_required: "Card number, driver name, and car are required.",
     err_card_fields_required: "All card fields are required.",
 
