@@ -8,12 +8,10 @@ import { useStore } from "@/components/providers/MockStoreProvider";
 import { useSettings } from "@/components/providers/SettingsProvider";
 
 export default function LoginPage() {
-  const { session, hydrated, loginDemo } = useStore();
+  const { session, hydrated } = useStore();
   const { t } = useSettings();
   const router = useRouter();
   const [open, setOpen] = useState(true);
-  const [demoError, setDemoError] = useState<string | null>(null);
-  const [demoLoading, setDemoLoading] = useState(false);
 
   useEffect(() => {
     if (hydrated && session) router.replace("/dashboard");
@@ -77,12 +75,21 @@ export default function LoginPage() {
         <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white/70 p-6 shadow-xl backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 lg:p-8">
           <div className="space-y-5">
             <div className="rounded-2xl bg-slate-900 p-5 text-white dark:bg-slate-800">
-              <p className="text-sm text-slate-300">{t("demoLogin")}</p>
-              <p className="mt-2 text-lg font-semibold">{t("loginDemoTitle")}</p>
+              <p className="text-sm text-slate-300">{t("secureBadge")}</p>
+              <p className="mt-2 text-lg font-semibold">{t("welcomeBack")}</p>
               <p className="mt-2 text-sm leading-6 text-slate-300">
-                {t("loginDemoDesc")}
+                {t("signInDesc")}
               </p>
+              <button
+                onClick={() => setOpen(true)}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-100"
+              >
+                {t("openSignIn")}
+                <ArrowRight size={15} className="rtl:rotate-180" aria-hidden="true" />
+              </button>
+              <p className="mt-3 text-sm text-slate-300">{t("newHere")}</p>
             </div>
+
             <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
               <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{t("loginAccessTitle")}</p>
               <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
@@ -94,31 +101,7 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 dark:border-amber-900/60 dark:bg-amber-950/20">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Explore the demo</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                See the dashboard with sample data. The demo workspace is read-only and can be reset.
-              </p>
-              {demoError ? <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{t(demoError)}</p> : null}
-              <button
-                onClick={async () => {
-                  setDemoError(null);
-                  setDemoLoading(true);
-                  const res = await loginDemo();
-                  setDemoLoading(false);
-                  if (!res.ok) {
-                    setDemoError(res.error);
-                    return;
-                  }
-                  router.replace("/dashboard");
-                }}
-                disabled={demoLoading}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-slate-800"
-              >
-                {demoLoading ? "Opening..." : "Explore demo"}
-                <ArrowRight size={15} className="rtl:rotate-180" aria-hidden="true" />
-              </button>
-            </div>
+
           </div>
         </div>
       </div>
