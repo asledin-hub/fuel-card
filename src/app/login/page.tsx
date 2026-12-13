@@ -6,6 +6,7 @@ import { Fuel, ShieldCheck, BarChart3, CreditCard, ArrowRight } from "lucide-rea
 import { AuthModal } from "@/components/auth/AuthModal";
 import { useStore } from "@/components/providers/MockStoreProvider";
 import { useSettings } from "@/components/providers/SettingsProvider";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 
 export default function LoginPage() {
   const { session, hydrated } = useStore();
@@ -25,7 +26,10 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#ecfeff_0%,_#f8fafc_45%,_#f1f5f9_100%)] dark:bg-[radial-gradient(ellipse_at_top,_#042f2e_0%,_#020617_45%,_#0f172a_100%)]">
-      <div className="mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-4 py-10 lg:flex-row lg:justify-between lg:px-8">
+      <div className="mx-auto flex max-w-6xl justify-end px-4 pt-6 lg:px-8">
+        <LanguageSwitcher />
+      </div>
+      <div className="mx-auto flex min-h-[calc(100vh-88px)] max-w-6xl flex-col items-center justify-center gap-10 px-4 pb-10 lg:flex-row lg:justify-between lg:px-8">
         <div className="max-w-xl">
           <div className="mb-6 inline-flex items-center gap-3 rounded-2xl border border-white bg-white/80 px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white">
