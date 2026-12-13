@@ -59,17 +59,7 @@ export default function LoginPage() {
             ))}
           </div>
 
-          <div className="mt-8">
-            <button
-              onClick={() => setOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-medium text-white shadow-sm hover:bg-teal-800"
-            >
-              {t("openSignIn")}
-            </button>
-            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-              {t("newHere")}
-            </p>
-          </div>
+
         </div>
 
         <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white/70 p-6 shadow-xl backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 lg:p-8">
