@@ -10,6 +10,8 @@ import { useStore } from "@/components/providers/MockStoreProvider";
 import { useSettings } from "@/components/providers/SettingsProvider";
 import { formatCurrency } from "@/lib/format";
 
+const FUEL_TYPES = ["Diesel", "Petrol", "Gasoline", "Super"] as const;
+
 export function BuyFuelModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   return <BuyFuelForm onClose={onClose} />;
@@ -18,10 +20,20 @@ export function BuyFuelModal({ open, onClose }: { open: boolean; onClose: () => 
 function BuyFuelForm({ onClose }: { onClose: () => void }) {
   const { cards, fuelPrices, drivers, vehicles, addTransaction } = useStore();
   const { t } = useSettings();
-  const defaultPrice = String(fuelPrices[0]?.unitPrice ?? 1.25);
+
+  const latestByType = useMemo(() => {
+    const map = new Map<string, (typeof fuelPrices)[number]>();
+    for (const p of fuelPrices) {
+      if (!map.has(p.fuelType)) map.set(p.fuelType, p);
+    }
+    return map;
+  }, [fuelPrices]);
+
+  const defaultFuelType = FUEL_TYPES.find((type) => latestByType.has(type)) ?? "Diesel";
+  const [fuelType, setFuelType] = useState<string>(defaultFuelType);
   const [cardId, setCardId] = useState("");
   const [liters, setLiters] = useState("");
-  const [unitPrice, setUnitPrice] = useState(defaultPrice);
+  const [unitPrice, setUnitPrice] = useState(String(latestByType.get(defaultFuelType)?.unitPrice ?? fuelPrices[0]?.unitPrice ?? 1.25));
   const [driverId, setDriverId] = useState("");
   const [vehicleId, setVehicleId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +45,12 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
   const total = (Number(liters) || 0) * (Number(unitPrice) || 0);
 
   const close = () => onClose();
+
+  const onFuelTypeChange = (next: string) => {
+    setFuelType(next);
+    const found = latestByType.get(next);
+    if (found) setUnitPrice(String(found.unitPrice));
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,19 +86,26 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
         <Select label={t("fuelCard")} value={cardId} onChange={(e) => setCardId(e.target.value)} required>
           <option value="">{t("selectCard")}</option>
           {cards.map((c) => (
-            <option key={c.id} value={c.id}>{c.cardNumber} — {c.supplierCompany} ({formatCurrency(c.balance, c.currency)})</option>
+            <option key={c.id} value={c.id}>{c.cardNumber} - {c.supplierCompany} ({formatCurrency(c.balance, c.currency)})</option>
           ))}
         </Select>
 
         {selectedCard && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
-            <span className="font-medium text-slate-800 dark:text-slate-100">{t("supplier")}:</span> {selectedCard.supplierCompany} &nbsp;•&nbsp; <span className="font-medium text-slate-800 dark:text-slate-100">{t("balance")}:</span> {formatCurrency(selectedCard.balance, selectedCard.currency)}
+            <span className="font-medium text-slate-800 dark:text-slate-100">{t("supplier")}:</span> {selectedCard.supplierCompany} &nbsp;|&nbsp; <span className="font-medium text-slate-800 dark:text-slate-100">{t("balance")}:</span> {formatCurrency(selectedCard.balance, selectedCard.currency)}
           </div>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label={t("purchaseL")} type="number" min="0" step="0.01" value={liters} onChange={(e) => setLiters(e.target.value)} placeholder="e.g. 50" icon={<Droplets size={16} />} required />
+          <Select label={t("fuelType")} value={fuelType} onChange={(e) => onFuelTypeChange(e.target.value)} required>
+            {FUEL_TYPES.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
+          </Select>
+
           <Input label={t("unitPrice")} type="number" min="0" step="0.01" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="e.g. 1.25" required />
+
+          <Input label={t("purchaseL")} type="number" min="0" step="0.01" value={liters} onChange={(e) => setLiters(e.target.value)} placeholder="e.g. 50" icon={<Droplets size={16} />} required />
 
           <Select label={t("driverName")} value={driverId} onChange={(e) => setDriverId(e.target.value)} required>
             <option value="">{t("selectDriver")}</option>
