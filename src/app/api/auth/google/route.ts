@@ -6,9 +6,13 @@ function base64url(buf: Buffer) {
   return buf.toString("base64url");
 }
 
+function getAppUrl() {
+  return process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+}
+
 export async function GET() {
   const clientId = process.env.AUTH_GOOGLE_ID;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const appUrl = getAppUrl();
   if (!clientId || !appUrl) {
     return NextResponse.redirect(new URL("/login?error=google_not_configured", appUrl || "http://localhost:3000"));
   }

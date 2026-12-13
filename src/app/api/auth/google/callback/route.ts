@@ -20,7 +20,7 @@ type GoogleUserInfo = {
 };
 
 function safeAppUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  return process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 }
 
 function fail(code: string) {
@@ -30,7 +30,7 @@ function fail(code: string) {
 export async function GET(req: NextRequest) {
   const clientId = process.env.AUTH_GOOGLE_ID;
   const clientSecret = process.env.AUTH_GOOGLE_SECRET;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
   if (!clientId || !clientSecret || !appUrl) return fail("google_not_configured");
 
   const url = new URL(req.url);
