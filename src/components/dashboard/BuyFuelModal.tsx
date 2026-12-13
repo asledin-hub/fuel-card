@@ -103,7 +103,7 @@ function BuyFuelForm({ onClose }: { onClose: () => void }) {
             ))}
           </Select>
 
-          <Input label={t("unitPrice")} type="number" min="0" step="0.01" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="e.g. 1.25" required />
+          <Input label={t("unitPrice")} type="number" min="0" step="0.01" value={unitPrice} readOnly disabled placeholder="e.g. 1.25" required />
 
           <Input label={t("purchaseL")} type="number" min="0" step="0.01" value={liters} onChange={(e) => setLiters(e.target.value)} placeholder="e.g. 50" icon={<Droplets size={16} />} required />
 
